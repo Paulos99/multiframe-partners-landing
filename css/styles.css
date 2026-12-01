@@ -922,7 +922,7 @@ h2 {
   aspect-ratio: 4 / 5;
   border-radius: 22px;
   overflow: hidden;
-  background: #eceae6;
+  background: #2a2826;
   box-shadow: var(--shadow);
 }
 
@@ -1411,4 +1411,9 @@ h2 {
   .prop:hover {
     transform: none;
   }
+}
+
+.section-head,
+.section-head h2 {
+  max-width: none;
 }
