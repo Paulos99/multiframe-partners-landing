@@ -1,3 +1,16 @@
+/* Внешние ссылки ресурсов — меняются здесь. */
+var LINKS = {
+  calc: "https://stp-multiframe.ru/calc/",
+  problemomer: "https://stp-multiframe.ru/problemomer/"
+};
+
+/* TODO: файлы ресурсов. Формат: { name: "Узлы монтажа", size: "PDF, 2 МБ", href: "files/nodes.pdf" }. */
+var FILES = {
+  tech: { title: "Технические материалы", lead: "размеры, узлы, монтаж", items: [] },
+  models: { title: "3D-модели", lead: "для визуализаций и проектирования", items: [] },
+  materials: { title: "Получить материалы", lead: "запросить полный комплект файлов", items: [] }
+};
+
 /* Единая точка подключения обработчика заявок.
    Замените тело функции, когда появится бэкенд. Контракт аргумента не менять. */
 function submitLead(payload) {
@@ -263,6 +276,67 @@ function submitLead(payload) {
     lightbox.addEventListener("close", function () {
       lightboxImg.removeAttribute("src");
       if (lightboxTrigger) lightboxTrigger.focus();
+    });
+  }
+
+  /* Ссылки ресурсов из LINKS */
+  Array.prototype.slice.call(document.querySelectorAll("[data-link]")).forEach(function (el) {
+    var url = LINKS[el.getAttribute("data-link")];
+    if (url) el.setAttribute("href", url);
+  });
+
+  /* Окно под файлы ресурсов */
+  var filesDialog = document.getElementById("files-dialog");
+  var filesTrigger = null;
+  function openFiles(key, trigger) {
+    var data = FILES[key];
+    if (!data || !filesDialog) return;
+    document.getElementById("files-title").textContent = data.title;
+    document.getElementById("files-lead").textContent = data.lead;
+    var list = document.getElementById("files-list");
+    var empty = document.getElementById("files-empty");
+    list.innerHTML = "";
+    if (data.items.length) {
+      data.items.forEach(function (item) {
+        var li = document.createElement("li");
+        var a = document.createElement("a");
+        a.className = "file-row";
+        a.href = item.href;
+        a.setAttribute("download", "");
+        a.innerHTML = '<span class="file-name"></span><span class="file-size"></span>';
+        a.querySelector(".file-name").textContent = item.name;
+        a.querySelector(".file-size").textContent = item.size || "";
+        li.appendChild(a);
+        list.appendChild(li);
+      });
+      empty.hidden = true;
+    } else {
+      for (var i = 0; i < 3; i++) {
+        var sk = document.createElement("li");
+        sk.className = "file-skeleton";
+        sk.setAttribute("aria-hidden", "true");
+        sk.innerHTML = '<span></span><span></span>';
+        list.appendChild(sk);
+      }
+      empty.hidden = false;
+    }
+    filesTrigger = trigger;
+    filesDialog.showModal();
+  }
+  document.addEventListener("click", function (event) {
+    var opener = event.target.closest("[data-files]");
+    if (opener) {
+      event.preventDefault();
+      openFiles(opener.getAttribute("data-files"), opener);
+      return;
+    }
+    if (filesDialog && (event.target === filesDialog || event.target.closest("[data-close-files]"))) {
+      filesDialog.close();
+    }
+  });
+  if (filesDialog) {
+    filesDialog.addEventListener("close", function () {
+      if (filesTrigger) filesTrigger.focus();
     });
   }
 

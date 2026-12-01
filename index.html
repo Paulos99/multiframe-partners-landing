@@ -33,16 +33,14 @@
 
   <main id="content">
     <section class="intro" aria-labelledby="page-title">
-      <div class="container intro-grid">
-        <div class="intro-copy">
-          <h1 id="page-title">Для дизайнеров</h1>
-          <h2 class="product-title">Звукоизоляционные системы StP MultiFRAME</h2>
-          <p class="lead">Предназначены для звукоизоляции от внешних и внутренних источников шума, а также для создания акустического комфорта и избавления от эффекта эха в пространстве.</p>
+      <div class="container intro-inner">
+        <h1 id="page-title" class="reveal">Для дизайнеров</h1>
+        <h2 class="product-title reveal" style="--d: 0.06s">Звукоизоляционные системы StP MultiFRAME</h2>
+        <p class="lead reveal" style="--d: 0.12s">Предназначены для звукоизоляции от внешних и внутренних источников шума, а также для создания акустического комфорта и избавления от эффекта эха в пространстве.</p>
+        <div class="intro-actions reveal" style="--d: 0.18s">
+          <button class="btn" type="button" data-open="cooperation">Обсудить сотрудничество</button>
+          <button class="btn btn-ghost" type="button" data-open="reward">Система StP MultiFRAME уже в проекте? Получить вознаграждение</button>
         </div>
-        <figure class="hero-visual reveal">
-          <!-- Визуализация с https://multiframe.boldex.ru/ (bg-h2.jpg). Не фото выполненного проекта. -->
-          <img src="assets/img/hero.jpg" width="936" height="1350" alt="Визуализация системы StP MultiFRAME на стенах и потолке" fetchpriority="high">
-        </figure>
       </div>
     </section>
 
@@ -127,13 +125,13 @@
         <div class="section-head reveal">
           <h2 id="scene-title">Тестовый просмотр</h2>
         </div>
-        <p class="scene-lead reveal">Панель StP MultiFRAME на части стены или потолка.</p>
+        <p class="scene-lead reveal">Панели StP MultiFRAME на всю стену или весь потолок.</p>
         <div class="mode-switch reveal" role="group" aria-label="Куда смонтировать панель">
           <button class="mode-btn" type="button" data-mode="wall" aria-pressed="true">Стена</button>
           <button class="mode-btn" type="button" data-mode="ceiling" aria-pressed="false">Потолок</button>
         </div>
         <div class="viewer reveal" data-viewer>
-          <img class="viewer-fallback" src="assets/img/scene-fallback.jpg" width="1440" height="900" alt="Тестовая сцена: тёмно-серые панели StP MultiFRAME на части стены">
+          <img class="viewer-fallback" src="assets/img/scene-fallback.jpg" width="1440" height="900" alt="Тестовая сцена: тёмно-серые панели StP MultiFRAME на всю стену переговорной">
           <canvas tabindex="0" aria-label="Тестовая сцена с панелью StP MultiFRAME. Можно повернуть."></canvas>
           <p class="viewer-hint">Нажмите на сцену, чтобы повернуть. На телефоне можно двумя пальцами</p>
         </div>
@@ -163,29 +161,27 @@
         <div class="section-head reveal">
           <h2 id="gallery-title">Галерея выполненных проектов</h2>
         </div>
-        <!--
-          Фото из фотогалереи https://stp-multiframe.ru/ (файлы /f/f-40.jpg, f-41.jpg, f-42.jpg, f-08.jpg, f-16.jpg, f-04.jpg).
-          Локальные копии. Визуальных заглушек нет.
-        -->
-        <div class="gallery-grid">
-          <button class="shot reveal" type="button" data-shot style="--d: 0s">
-            <img src="assets/img/gallery/room-meeting.jpg" width="600" height="800" alt="Переговорная: панели StP MultiFRAME на стенах и потолке">
-          </button>
-          <button class="shot reveal" type="button" data-shot style="--d: 0.06s">
-            <img src="assets/img/gallery/room-office.jpg" width="600" height="800" alt="Кабинет: панели StP MultiFRAME на стенах">
-          </button>
-          <button class="shot reveal" type="button" data-shot style="--d: 0.12s">
-            <img src="assets/img/gallery/panels-detail.jpg" width="600" height="800" alt="Фрагмент отделки панелями StP MultiFRAME">
-          </button>
-          <button class="shot reveal" type="button" data-shot style="--d: 0s">
-            <img src="assets/img/gallery/ceiling-install.jpg" width="1333" height="1000" alt="Монтаж панелей StP MultiFRAME на потолок">
-          </button>
-          <button class="shot reveal" type="button" data-shot style="--d: 0.06s">
-            <img src="assets/img/gallery/ceiling-wide.jpg" width="1333" height="1000" alt="Потолок с панелями StP MultiFRAME">
-          </button>
-          <button class="shot reveal" type="button" data-shot style="--d: 0.12s">
-            <img src="assets/img/gallery/ceiling-opening.jpg" width="750" height="1000" alt="Установка панели StP MultiFRAME на потолок у проёма">
-          </button>
+        <!-- TODO: фото выполненных проектов StP MultiFRAME. Пока нейтральные заглушки, чужих картинок нет.
+             Замена: <button class="shot" type="button" data-shot><img src="..." alt="..."></button> вместо .shot-placeholder. -->
+        <div class="gallery-grid" role="list" aria-label="Фото проектов появятся позже">
+          <div class="shot-placeholder reveal" style="--d: 0s" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2"></rect><path d="m3.5 16 5-4.5 4 3.5 3-2.5 5 4"></path><circle cx="15.5" cy="9.5" r="1.5"></circle></svg>
+          </div>
+          <div class="shot-placeholder reveal" style="--d: 0.06s" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2"></rect><path d="m3.5 16 5-4.5 4 3.5 3-2.5 5 4"></path><circle cx="15.5" cy="9.5" r="1.5"></circle></svg>
+          </div>
+          <div class="shot-placeholder reveal" style="--d: 0.12s" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2"></rect><path d="m3.5 16 5-4.5 4 3.5 3-2.5 5 4"></path><circle cx="15.5" cy="9.5" r="1.5"></circle></svg>
+          </div>
+          <div class="shot-placeholder reveal" style="--d: 0s" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2"></rect><path d="m3.5 16 5-4.5 4 3.5 3-2.5 5 4"></path><circle cx="15.5" cy="9.5" r="1.5"></circle></svg>
+          </div>
+          <div class="shot-placeholder reveal" style="--d: 0.06s" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2"></rect><path d="m3.5 16 5-4.5 4 3.5 3-2.5 5 4"></path><circle cx="15.5" cy="9.5" r="1.5"></circle></svg>
+          </div>
+          <div class="shot-placeholder reveal" style="--d: 0.12s" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2"></rect><path d="m3.5 16 5-4.5 4 3.5 3-2.5 5 4"></path><circle cx="15.5" cy="9.5" r="1.5"></circle></svg>
+          </div>
         </div>
       </div>
     </section>
@@ -195,15 +191,9 @@
         <div class="section-head reveal">
           <h2 id="resources-title">Ресурсы для проектирования и монтажа</h2>
         </div>
-        <!--
-          URL проверены (HTTP 200):
-          технические материалы — https://paulos99.github.io/stp-materials/
-          калькулятор — https://paulos99.github.io/MF_StP/
-          проблемомер — https://paulos99.github.io/multiframe-problemomer/
-          «3D-модели» и «Получить материалы» открывают форму запроса.
-        -->
+        <!-- Ссылки калькулятора и проблемомера — константы LINKS вверху js/main.js. Остальные карточки открывают окно под файлы. -->
         <div class="resource-grid">
-          <a class="resource reveal" style="--d: 0s" href="https://paulos99.github.io/stp-materials/" target="_blank" rel="noopener noreferrer">
+          <button class="resource reveal" style="--d: 0s" type="button" data-files="tech">
             <span class="resource-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M7 3.5h7l5 5V20a1.5 1.5 0 0 1-1.5 1.5h-10.5A1.5 1.5 0 0 1 5.5 20V5A1.5 1.5 0 0 1 7 3.5z"></path>
@@ -218,10 +208,9 @@
             <span class="resource-arrow" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
             </span>
-            <span class="sr-only">(откроется в новой вкладке)</span>
-          </a>
+          </button>
 
-          <button class="resource reveal" style="--d: 0.06s" type="button" data-open="models">
+          <button class="resource reveal" style="--d: 0.06s" type="button" data-files="models">
             <span class="resource-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 3.5 20 8v8l-8 4.5L4 16V8l8-4.5z"></path>
@@ -237,7 +226,7 @@
             </span>
           </button>
 
-          <a class="resource reveal" style="--d: 0.12s" href="https://paulos99.github.io/MF_StP/" target="_blank" rel="noopener noreferrer">
+          <a class="resource reveal" style="--d: 0.12s" href="https://stp-multiframe.ru/calc/" data-link="calc" target="_blank" rel="noopener noreferrer">
             <span class="resource-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="5" y="3.5" width="14" height="17" rx="2"></rect>
@@ -253,7 +242,7 @@
             <span class="sr-only">(откроется в новой вкладке)</span>
           </a>
 
-          <a class="resource reveal" style="--d: 0s" href="https://paulos99.github.io/multiframe-problemomer/" target="_blank" rel="noopener noreferrer">
+          <a class="resource reveal" style="--d: 0s" href="https://stp-multiframe.ru/problemomer/" data-link="problemomer" target="_blank" rel="noopener noreferrer">
             <span class="resource-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M5 16.5a7 7 0 1 1 12.2 4"></path>
@@ -271,7 +260,7 @@
             <span class="sr-only">(откроется в новой вкладке)</span>
           </a>
 
-          <button class="resource reveal" style="--d: 0.06s" type="button" data-open="materials">
+          <button class="resource reveal" style="--d: 0.06s" type="button" data-files="materials">
             <span class="resource-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 4v10"></path>
@@ -345,6 +334,23 @@
         <p>Заявка принята</p>
         <button class="btn" type="button" data-close-lead>Закрыть</button>
       </div>
+    </div>
+  </dialog>
+
+  <dialog class="modal files-modal" id="files-dialog" aria-labelledby="files-title">
+    <div class="modal-card">
+      <div class="modal-top">
+        <div>
+          <h2 id="files-title">Технические материалы</h2>
+          <p class="modal-lead" id="files-lead"></p>
+        </div>
+        <button class="icon-btn" type="button" data-close-files aria-label="Закрыть">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+        </button>
+      </div>
+      <!-- TODO: список файлов. Заполняется из FILES в js/main.js: { name, size, href }. -->
+      <ul class="file-list" id="files-list"></ul>
+      <p class="files-empty" id="files-empty">Файлы скоро появятся</p>
     </div>
   </dialog>
 
