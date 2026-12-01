@@ -1,0 +1,268 @@
+/* Единая точка подключения обработчика заявок.
+   Замените тело функции, когда появится бэкенд. Контракт аргумента не менять. */
+function submitLead(payload) {
+  console.log("submitLead", payload);
+  return Promise.resolve({ ok: true });
+}
+
+(function () {
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  var topics = {
+    cooperation: {
+      title: "Обсудить сотрудничество",
+      lead: ""
+    },
+    reward: {
+      title: "Получить вознаграждение",
+      lead: "Система StP MultiFRAME уже в проекте?"
+    },
+    materials: {
+      title: "Получить материалы",
+      lead: "запросить полный комплект файлов"
+    },
+    models: {
+      title: "3D-модели",
+      lead: "для визуализаций и проектирования"
+    }
+  };
+
+  /* Scroll reveal */
+  var revealNodes = Array.prototype.slice.call(document.querySelectorAll(".reveal"));
+  if (reduceMotion || !("IntersectionObserver" in window)) {
+    revealNodes.forEach(function (node) {
+      node.classList.add("is-in");
+    });
+  } else {
+    var revealObserver = new IntersectionObserver(
+      function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          entry.target.classList.add("is-in");
+          revealObserver.unobserve(entry.target);
+        });
+      },
+      { threshold: 0.16, rootMargin: "0px 0px -8% 0px" }
+    );
+    revealNodes.forEach(function (node) {
+      revealObserver.observe(node);
+    });
+  }
+
+  /* Counters: 30% and 100+ */
+  var counters = Array.prototype.slice.call(document.querySelectorAll("[data-count]"));
+
+  function setCount(el, value) {
+    el.textContent = String(value) + (el.getAttribute("data-suffix") || "");
+  }
+
+  if (!reduceMotion) {
+    counters.forEach(function (el) {
+      setCount(el, 0);
+    });
+  }
+
+  function runCount(el) {
+    if (el.getAttribute("data-ran") === "1") return;
+    el.setAttribute("data-ran", "1");
+    var target = Number(el.getAttribute("data-count"));
+    if (reduceMotion) {
+      setCount(el, target);
+      return;
+    }
+    var start = performance.now();
+    var duration = 1100;
+    function frame(now) {
+      var t = Math.min(1, (now - start) / duration);
+      var eased = 1 - Math.pow(1 - t, 3);
+      setCount(el, Math.round(target * eased));
+      if (t < 1) requestAnimationFrame(frame);
+    }
+    setCount(el, 0);
+    requestAnimationFrame(frame);
+  }
+
+  if (!("IntersectionObserver" in window)) {
+    counters.forEach(function (el) {
+      setCount(el, Number(el.getAttribute("data-count")));
+    });
+  } else {
+    var countObserver = new IntersectionObserver(
+      function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          runCount(entry.target);
+          countObserver.unobserve(entry.target);
+        });
+      },
+      { threshold: 0.6 }
+    );
+    counters.forEach(function (el) {
+      countObserver.observe(el);
+    });
+  }
+
+  /* Sticky header shadow */
+  var header = document.querySelector(".site-header");
+  function onScroll() {
+    if (!header) return;
+    header.classList.toggle("is-stuck", window.scrollY > 4);
+  }
+  onScroll();
+  window.addEventListener("scroll", onScroll, { passive: true });
+
+  /* Lead dialog */
+  var dialog = document.getElementById("lead-dialog");
+  var form = document.getElementById("lead-form");
+  var titleEl = document.getElementById("lead-title");
+  var leadEl = document.getElementById("lead-lead");
+  var successEl = document.getElementById("lead-success");
+  var topicInput = document.getElementById("lead-topic");
+  var lastTrigger = null;
+
+  function openLead(topic, trigger) {
+    var data = topics[topic];
+    if (!data || !dialog) return;
+    lastTrigger = trigger || null;
+    topicInput.value = topic;
+    titleEl.textContent = data.title;
+    leadEl.textContent = data.lead;
+    leadEl.hidden = !data.lead;
+    form.hidden = false;
+    successEl.hidden = true;
+    form.reset();
+    clearErrors();
+    if (typeof dialog.showModal === "function") dialog.showModal();
+    var name = form.elements.name;
+    if (name) name.focus();
+  }
+
+  function closeLead() {
+    if (dialog.open) dialog.close();
+    if (lastTrigger && typeof lastTrigger.focus === "function") lastTrigger.focus();
+  }
+
+  function clearErrors() {
+    Array.prototype.forEach.call(form.querySelectorAll(".field-error"), function (node) {
+      node.textContent = "";
+    });
+    Array.prototype.forEach.call(form.querySelectorAll("[aria-invalid]"), function (node) {
+      node.removeAttribute("aria-invalid");
+    });
+  }
+
+  function setError(name, message) {
+    var field = form.elements[name];
+    var error = form.querySelector('[data-error-for="' + name + '"]');
+    if (field) field.setAttribute("aria-invalid", "true");
+    if (error) error.textContent = message;
+  }
+
+  function digits(value) {
+    return (value.match(/\d/g) || []).length;
+  }
+
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    clearErrors();
+    var name = form.elements.name.value.trim();
+    var phone = form.elements.phone.value.trim();
+    var comment = form.elements.comment.value.trim();
+    var consent = form.elements.consent.checked;
+    var valid = true;
+
+    if (name.length < 2) {
+      setError("name", "Укажите имя");
+      valid = false;
+    }
+    var phoneDigits = digits(phone);
+    if (phoneDigits < 10 || phoneDigits > 15) {
+      setError("phone", "Укажите телефон");
+      valid = false;
+    }
+    if (!consent) {
+      setError("consent", "Нужно согласие на обработку данных");
+      valid = false;
+    }
+    if (!valid) {
+      var firstInvalid = form.querySelector("[aria-invalid='true']");
+      if (firstInvalid) firstInvalid.focus();
+      return;
+    }
+
+    var submitBtn = form.querySelector('[type="submit"]');
+    submitBtn.disabled = true;
+
+    Promise.resolve()
+      .then(function () {
+        return submitLead({
+          topic: topicInput.value,
+          name: name,
+          phone: phone,
+          comment: comment,
+          consent: true
+        });
+      })
+      .then(function () {
+        form.hidden = true;
+        successEl.hidden = false;
+        var closeBtn = successEl.querySelector("button");
+        if (closeBtn) closeBtn.focus();
+      })
+      .catch(function (error) {
+        console.log("submitLead error", error);
+        setError("consent", "Не удалось отправить. Попробуйте ещё раз.");
+      })
+      .then(function () {
+        submitBtn.disabled = false;
+      });
+  });
+
+  dialog.addEventListener("click", function (event) {
+    if (event.target === dialog) closeLead();
+  });
+
+  dialog.addEventListener("close", function () {
+    if (lastTrigger && typeof lastTrigger.focus === "function") lastTrigger.focus();
+  });
+
+  document.addEventListener("click", function (event) {
+    var opener = event.target.closest("[data-open]");
+    if (opener) {
+      event.preventDefault();
+      openLead(opener.getAttribute("data-open"), opener);
+      return;
+    }
+    if (event.target.closest("[data-close-lead]")) {
+      event.preventDefault();
+      closeLead();
+    }
+  });
+
+  /* Gallery lightbox */
+  var lightbox = document.getElementById("lightbox");
+  var lightboxImg = document.getElementById("lightbox-img");
+  var lightboxTrigger = null;
+
+  document.addEventListener("click", function (event) {
+    var shot = event.target.closest("[data-shot]");
+    if (shot && lightbox) {
+      var img = shot.querySelector("img");
+      lightboxImg.src = img.currentSrc || img.src;
+      lightboxImg.alt = img.alt;
+      lightboxTrigger = shot;
+      lightbox.showModal();
+      return;
+    }
+    if (event.target === lightbox || event.target.closest("[data-close-light]")) {
+      if (lightbox && lightbox.open) lightbox.close();
+    }
+  });
+
+  if (lightbox) {
+    lightbox.addEventListener("close", function () {
+      lightboxImg.removeAttribute("src");
+      if (lightboxTrigger) lightboxTrigger.focus();
+    });
+  }
+})();
