@@ -78,7 +78,7 @@ export function mountViewer(host) {
   }
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#2a2826");
+  scene.background = new THREE.Color("#161615");
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.22;
@@ -499,16 +499,16 @@ function buildRoom(scene, { shadows, mobile }) {
   const cx = (ROOM.x0 + ROOM.x1) / 2;
   const cz = (ROOM.z0 + ROOM.z1) / 2;
 
-  const wallMat = new THREE.MeshStandardMaterial({ color: "#5b5752", roughness: 0.92, map: noiseTexture(256, 236, 10, 2) });
-  const ceilMat = new THREE.MeshStandardMaterial({ color: "#45423f", roughness: 0.95 });
+  const wallMat = new THREE.MeshStandardMaterial({ color: "#3a3c3e", roughness: 0.92, map: noiseTexture(256, 210, 8, 2) });
+  const ceilMat = new THREE.MeshStandardMaterial({ color: "#2c2d2e", roughness: 0.95 });
   const carpetTex = carpetTexture(mobile ? 256 : 512);
   carpetTex.repeat.set(5, 6);
-  const carpet = new THREE.MeshStandardMaterial({ color: "#4a4744", roughness: 1, map: carpetTex });
-  const walnut = new THREE.MeshStandardMaterial({ color: "#4a3c33", roughness: 0.32, metalness: 0, map: woodTexture(mobile ? 512 : 1024), envMapIntensity: 0.9 });
+  const carpet = new THREE.MeshStandardMaterial({ color: "#2a2928", roughness: 1, map: carpetTex });
+  const walnut = new THREE.MeshStandardMaterial({ color: "#1a1918", roughness: 0.38, metalness: 0.08, map: woodTexture(mobile ? 512 : 1024), envMapIntensity: 0.5 });
   const blackMetal = new THREE.MeshStandardMaterial({ color: "#151515", roughness: 0.35, metalness: 0.7 });
   const leather = new THREE.MeshStandardMaterial({ color: "#121213", roughness: 0.42, metalness: 0, envMapIntensity: 0.9 });
   const chrome = new THREE.MeshStandardMaterial({ color: "#d9dbde", roughness: 0.16, metalness: 1, envMapIntensity: 1.4 });
-  const ledMat = new THREE.MeshBasicMaterial({ color: "#ffbf73", toneMapped: false });
+  const ledMat = new THREE.MeshBasicMaterial({ color: "#e8c89a", toneMapped: false });
   const downMat = new THREE.MeshBasicMaterial({ color: "#fff2dc" });
 
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), carpet);
@@ -536,9 +536,9 @@ function buildRoom(scene, { shadows, mobile }) {
 
   /* Тёплая LED-линия по периметру потолка (светится сама, без источников света). */
   const led = [];
-  const ledY = ROOM.h - 0.075;
+  const ledY = ROOM.h - 0.055;
   const strip = (sx, sz, x, z) => {
-    const g = new THREE.BoxGeometry(sx, 0.018, sz);
+    const g = new THREE.BoxGeometry(sx, 0.008, sz);
     g.translate(x, ledY, z);
     led.push(g);
   };
@@ -648,7 +648,7 @@ function buildRoom(scene, { shadows, mobile }) {
   scene.add(new THREE.Mesh(mergeGeometries(lensGeo), downMat));
   /* свет над столом: два мягких спота, один с тенью */
   [-0.7, 0.9].forEach((x, i) => {
-    const sp = new THREE.SpotLight("#ffd9a8", 18, 4.2, 0.75, 0.95, 1.4);
+    const sp = new THREE.SpotLight("#f0e0c8", 12, 4.2, 0.75, 0.95, 1.4);
     sp.position.set(x + TABLE.x, ROOM.h - 0.1, TABLE.z);
     sp.target.position.set(x + TABLE.x, 0, TABLE.z);
     if (shadows && i === 0) {
@@ -690,8 +690,8 @@ function buildRoom(scene, { shadows, mobile }) {
   scene.add(new THREE.Mesh(mergeGeometries(washLens), downMat));
 
   /* Общий тёплый рассеянный свет — тёмно, но читаемо. */
-  scene.add(new THREE.HemisphereLight("#ffe9d2", "#2a2725", 0.55));
-  const fill = new THREE.PointLight("#ffd2a0", 3.2, 7, 1.4);
+  scene.add(new THREE.HemisphereLight("#e8e4de", "#1a1918", 0.32));
+  const fill = new THREE.PointLight("#e8dcc8", 1.6, 7, 1.4);
   fill.position.set(1.6, 2.2, 2.4);
   scene.add(fill);
 
@@ -747,7 +747,7 @@ function glowTexture() {
   c.height = 128;
   const ctx = c.getContext("2d");
   const gr = ctx.createLinearGradient(0, 0, 0, 128);
-  gr.addColorStop(0, "rgba(255,184,110,0.42)");
+  gr.addColorStop(0, "rgba(232,200,150,0.22)");
   gr.addColorStop(1, "rgba(255,184,110,0)");
   ctx.fillStyle = gr;
   ctx.fillRect(0, 0, 4, 128);
