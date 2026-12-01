@@ -265,4 +265,28 @@ function submitLead(payload) {
       if (lightboxTrigger) lightboxTrigger.focus();
     });
   }
+
+  /* TEST: ленивая загрузка 3D-блока, когда он рядом с экраном. */
+  var sceneHost = document.querySelector("[data-viewer]");
+  if (sceneHost) {
+    var startViewer = function () {
+      import("./viewer.js").then(function (mod) {
+        return mod.mountViewer(sceneHost);
+      }).catch(function (error) {
+        console.log("viewer", error);
+      });
+    };
+    if (!("IntersectionObserver" in window)) {
+      startViewer();
+    } else {
+      var sceneObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          sceneObserver.disconnect();
+          startViewer();
+        });
+      }, { rootMargin: "240px 0px" });
+      sceneObserver.observe(sceneHost);
+    }
+  }
 })();

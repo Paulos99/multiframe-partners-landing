@@ -9,6 +9,13 @@
   <meta name="description" content="Предназначены для звукоизоляции от внешних и внутренних источников шума, а также для создания акустического комфорта и избавления от эффекта эха в пространстве.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/styles.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./assets/vendor/three/three.module.js"
+    }
+  }
+  </script>
   <script>document.documentElement.classList.add("js");</script>
 </head>
 <body id="top">
@@ -110,6 +117,25 @@
             </div>
             <p>Минимальная конструкционная толщина системы <strong>от 60 мм</strong></p>
           </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- TEST: тестовый 3D-блок, не из презентации. Панели только на части стены или потолка. -->
+    <section class="section scene-test" id="scene-test" aria-labelledby="scene-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <h2 id="scene-title">Тестовый просмотр</h2>
+        </div>
+        <p class="scene-lead reveal">Панель StP MultiFRAME на части стены или потолка.</p>
+        <div class="mode-switch reveal" role="group" aria-label="Куда смонтировать панель">
+          <button class="mode-btn" type="button" data-mode="wall" aria-pressed="true">Стена</button>
+          <button class="mode-btn" type="button" data-mode="ceiling" aria-pressed="false">Потолок</button>
+        </div>
+        <div class="viewer reveal" data-viewer>
+          <img class="viewer-fallback" src="assets/img/scene-fallback.jpg" width="1440" height="900" alt="Тестовая сцена: тёмно-серые панели StP MultiFRAME на части стены">
+          <canvas tabindex="0" aria-label="Тестовая сцена с панелью StP MultiFRAME. Можно повернуть."></canvas>
+          <p class="viewer-hint">Нажмите на сцену, чтобы повернуть. На телефоне можно двумя пальцами</p>
         </div>
       </div>
     </section>

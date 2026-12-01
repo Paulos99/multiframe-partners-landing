@@ -872,6 +872,100 @@ h2 {
   z-index: 1;
 }
 
+/* TEST: 3D-блок */
+
+.scene-lead {
+  margin: -8px 0 18px;
+  max-width: 36em;
+  color: var(--text-soft);
+  font-size: 1.05rem;
+}
+
+.mode-switch {
+  display: inline-flex;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: var(--shadow);
+}
+
+.mode-btn {
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--text);
+  font-weight: 700;
+}
+
+.mode-btn[aria-pressed="true"] {
+  background: var(--red);
+  color: #fff;
+}
+
+.mode-btn:hover {
+  color: var(--red);
+}
+
+.mode-btn[aria-pressed="true"]:hover {
+  background: var(--red-dark);
+  color: #fff;
+}
+
+.viewer {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  border-radius: 22px;
+  overflow: hidden;
+  background: #eceae6;
+  box-shadow: var(--shadow);
+}
+
+.viewer canvas,
+.viewer-fallback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.viewer canvas {
+  display: block;
+  touch-action: pan-y;
+}
+
+.viewer-fallback {
+  object-fit: cover;
+  transition: opacity 0.4s var(--ease);
+}
+
+.viewer.is-ready .viewer-fallback {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.viewer.is-armed {
+  box-shadow: 0 0 0 2px var(--red), var(--shadow);
+}
+
+.viewer-hint {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--text-soft);
+  font-size: 0.82rem;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
 /* Reveal */
 
 .js .reveal {
@@ -923,6 +1017,10 @@ h2 {
   .resource-grid {
     grid-template-columns: 1fr 1fr;
     gap: 14px;
+  }
+
+  .viewer {
+    aspect-ratio: 16 / 10;
   }
 }
 
