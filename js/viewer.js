@@ -499,7 +499,7 @@ function buildRoom(scene, { shadows, mobile }) {
   const cx = (ROOM.x0 + ROOM.x1) / 2;
   const cz = (ROOM.z0 + ROOM.z1) / 2;
 
-  const wallMat = new THREE.MeshStandardMaterial({ color: "#3a3c3e", roughness: 0.92, map: noiseTexture(256, 210, 8, 2) });
+  const wallMat = new THREE.MeshStandardMaterial({ color: "#55585b", roughness: 0.92, map: noiseTexture(256, 210, 8, 2) });
   const ceilMat = new THREE.MeshStandardMaterial({ color: "#2c2d2e", roughness: 0.95 });
   const carpetTex = carpetTexture(mobile ? 256 : 512);
   carpetTex.repeat.set(5, 6);
@@ -631,7 +631,7 @@ function buildRoom(scene, { shadows, mobile }) {
   scene.add(board);
 
   /* Растение в углу у панельной стены. */
-  scene.add(makePlant(new THREE.Vector3(ROOM.x1 - 0.42, 0, ROOM.z0 + 0.45), shadows));
+  scene.add(makePlant(new THREE.Vector3(ROOM.x1 - 0.55, 0, ROOM.z0 + 0.58), shadows));
 
   /* Встроенные точечные светильники в потолке (рамки-кольца и светящиеся линзы). */
   const downs = [];
@@ -690,8 +690,8 @@ function buildRoom(scene, { shadows, mobile }) {
   scene.add(new THREE.Mesh(mergeGeometries(washLens), downMat));
 
   /* Общий тёплый рассеянный свет — тёмно, но читаемо. */
-  scene.add(new THREE.HemisphereLight("#e8e4de", "#1a1918", 0.32));
-  const fill = new THREE.PointLight("#e8dcc8", 1.6, 7, 1.4);
+  scene.add(new THREE.HemisphereLight("#e8e4de", "#1a1918", 0.4));
+  const fill = new THREE.PointLight("#e8dcc8", 1.85, 7, 1.4);
   fill.position.set(1.6, 2.2, 2.4);
   scene.add(fill);
 
@@ -715,28 +715,79 @@ function buildRoom(scene, { shadows, mobile }) {
 }
 
 function makePlant(pos, shadows) {
+  /* Фикус / оливка в высоком тёмном кашпо — по референсу конференц-зала. */
   const g = new THREE.Group();
-  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.46, 28), new THREE.MeshStandardMaterial({ color: "#1d1c1b", roughness: 0.55 }));
-  pot.position.y = 0.23;
+  const potMat = new THREE.MeshStandardMaterial({ color: "#1a1918", roughness: 0.48, metalness: 0.08 });
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.155, 0.74, 32), potMat);
+  pot.position.y = 0.37;
   pot.castShadow = shadows;
+  pot.receiveShadow = shadows;
   g.add(pot);
-  const leaves = [];
-  const r = rng(5);
-  for (let i = 0; i < 26; i++) {
-    const leaf = new THREE.SphereGeometry(0.11, 10, 6);
-    leaf.scale(0.42, 0.08, 1);
-    leaf.translate(0, 0, 0.12);
-    leaf.rotateX(-0.35 - r() * 0.7);
-    leaf.rotateY(r() * Math.PI * 2);
-    leaf.translate((r() - 0.5) * 0.12, 0.62 + r() * 0.95, (r() - 0.5) * 0.12);
-    leaves.push(leaf);
-    const stem = new THREE.CylinderGeometry(0.006, 0.008, 0.6 + r() * 0.5, 5);
-    stem.translate((r() - 0.5) * 0.06, 0.75 + r() * 0.2, (r() - 0.5) * 0.06);
-    leaves.push(stem);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.175, 0.01, 8, 32), potMat);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.74;
+  g.add(rim);
+  const soil = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.155, 0.155, 0.03, 20),
+    new THREE.MeshStandardMaterial({ color: "#2a241c", roughness: 1 })
+  );
+  soil.position.y = 0.71;
+  g.add(soil);
+
+  const bark = new THREE.MeshStandardMaterial({ color: "#3f382e", roughness: 0.88 });
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.038, 0.52, 8), bark);
+  trunk.position.y = 0.98;
+  trunk.castShadow = shadows;
+  g.add(trunk);
+
+  const r = rng(11);
+  const branchGeos = [];
+  const forks = [
+    { y: 1.12, rotZ:  0.45, rotY: 0.3,  len: 0.42, rad: 0.012 },
+    { y: 1.18, rotZ: -0.5,  rotY: 2.2,  len: 0.38, rad: 0.011 },
+    { y: 1.22, rotZ:  0.25, rotY: 3.8,  len: 0.34, rad: 0.01 },
+    { y: 1.28, rotZ: -0.2,  rotY: 5.1,  len: 0.3,  rad: 0.009 }
+  ];
+  forks.forEach((f) => {
+    const b = new THREE.CylinderGeometry(f.rad * 0.7, f.rad, f.len, 6);
+    b.translate(0, f.len / 2, 0);
+    b.rotateZ(f.rotZ);
+    b.rotateY(f.rotY);
+    b.translate(0, f.y, 0);
+    branchGeos.push(b);
+  });
+  const branches = new THREE.Mesh(mergeGeometries(branchGeos.map((x) => ensureNonIndexedCompat(x))), bark);
+  branches.castShadow = shadows;
+  g.add(branches);
+
+  const leafMats = [
+    new THREE.MeshStandardMaterial({ color: "#3a4f32", roughness: 0.58, side: THREE.DoubleSide }),
+    new THREE.MeshStandardMaterial({ color: "#4a5f3a", roughness: 0.55, side: THREE.DoubleSide }),
+    new THREE.MeshStandardMaterial({ color: "#2e4228", roughness: 0.62, side: THREE.DoubleSide })
+  ];
+  const buckets = [[], [], []];
+  const leafCount = 320;
+  for (let i = 0; i < leafCount; i++) {
+    const leaf = new THREE.PlaneGeometry(0.038, 0.07);
+    const ang = r() * Math.PI * 2;
+    const u = r();
+    const rad = 0.05 + Math.sqrt(u) * 0.28;
+    const y = 1.22 + r() * 0.82;
+    const taper = Math.max(0, 1 - Math.abs((y - 1.6) / 0.75));
+    const x = Math.cos(ang) * rad * (0.55 + taper * 0.6);
+    const z = Math.sin(ang) * rad * (0.55 + taper * 0.6);
+    leaf.rotateX(-0.55 - r() * 0.7);
+    leaf.rotateZ((r() - 0.5) * 0.55);
+    leaf.rotateY(ang + (r() - 0.5) * 0.5);
+    leaf.translate(x, y, z);
+    buckets[i % 3].push(leaf);
   }
-  const fol = new THREE.Mesh(mergeGeometries(leaves.map((l) => ensureNonIndexedCompat(l))), new THREE.MeshStandardMaterial({ color: "#2f4a2c", roughness: 0.6, side: THREE.DoubleSide }));
-  fol.castShadow = shadows;
-  g.add(fol);
+  leafMats.forEach((mat, i) => {
+    const mesh = new THREE.Mesh(mergeGeometries(buckets[i].map((x) => ensureNonIndexedCompat(x))), mat);
+    mesh.castShadow = shadows;
+    g.add(mesh);
+  });
+
   g.position.copy(pos);
   return g;
 }
