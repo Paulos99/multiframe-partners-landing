@@ -1131,8 +1131,8 @@ h2 {
 .resource-arrow { color: var(--dark-muted); }
 .resource:hover .resource-arrow, .resource:focus-visible .resource-arrow { color: var(--accent-lit); transform: translateX(-4px); }
 
-.site-footer.dark { padding: 0 0 48px; }
-.site-footer.dark .footer-inner { border-top-color: var(--dark-line); margin-top: 24px; }
+.site-footer.dark { padding: 28px 0 48px; }
+.site-footer.dark .footer-inner { border-top-color: var(--dark-line); }
 .site-footer .footer-brand { color: var(--dark-text); }
 .footer-link { color: var(--accent-lit); }
 
