@@ -1225,3 +1225,10 @@ html.native-smooth { scroll-behavior: smooth; }
 ::-moz-selection { background: #00644f; color: #fff; }
 .dark ::selection, .site-footer ::selection { background: #00644f; color: #fff; }
 .dark ::-moz-selection, .site-footer ::-moz-selection { background: #00644f; color: #fff; }
+
+/* 30% и 100+ на одной высоте: пустой «кикер» над 100+ */
+.stat-kicker--ghost { visibility: hidden; }
+@media (max-width: 759px) { .stat-kicker--ghost { display: none; } }
+
+/* Маркер-выделение, как выделенный текст */
+.hl { background: #00644f; color: #fff; padding: 0 .12em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
