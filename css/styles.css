@@ -1232,3 +1232,13 @@ html.native-smooth { scroll-behavior: smooth; }
 
 /* Заголовок 3-го пункта зелёным */
 .benefit-note h3.note-accent { color: #00644f; }
+
+/* 3-й пункт: подпись на одной высоте с подписями 30% и 100+ */
+@media (min-width: 760px) {
+  .benefit-note h3 {
+    display: flex;
+    align-items: flex-end;
+    min-height: var(--stat-block-h, 12rem);
+  }
+  .benefit-note p { margin-top: 20px; }
+}

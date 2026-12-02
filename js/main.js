@@ -416,3 +416,14 @@ function submitLead(payload) {
     }
   }
 })();
+
+/* Высота блока цифры → высота заголовка 3-го пункта, чтобы подписи шли на одной линии */
+(function () {
+  var stat = document.querySelector(".benefit .stat");
+  var grid = document.querySelector(".benefit-grid");
+  if (!stat || !grid) return;
+  function sync() { grid.style.setProperty("--stat-block-h", stat.getBoundingClientRect().height + "px"); }
+  sync();
+  window.addEventListener("resize", sync);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(sync);
+})();
