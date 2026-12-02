@@ -245,8 +245,10 @@ html.native-smooth { scroll-behavior: smooth; }
   white-space: nowrap;
   transition: color 0.3s;
 }
-.header-back { cursor: default; user-select: none; }
-.header-back svg { width: 18px; height: 18px; }
+.header-back { justify-content: center; width: 40px; height: 40px; padding: 0; margin-left: -10px; cursor: pointer; }
+.header-back:hover { color: var(--accent); }
+.header-back svg { width: 20px; height: 20px; transition: transform .3s; }
+.header-back:hover svg { transform: translateX(-3px); }
 .hb-short { display: none; }
 
 .main-nav {
