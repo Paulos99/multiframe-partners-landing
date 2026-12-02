@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - main
-      # Превью ветки PR #1 на тот же адрес Pages (без мёржа). Убрать после мёржа.
-      - cursor/designers-landing
   workflow_dispatch:
     inputs:
       ref:
