@@ -543,10 +543,15 @@ html.native-smooth { scroll-behavior: smooth; }
   height: 100%;
 }
 .viewer canvas { display: block; touch-action: pan-y; }
-.viewer-fallback { object-fit: cover; transition: opacity 0.4s var(--ease); }
+.viewer-fallback { display: grid; place-items: center; background: #161615; transition: opacity 0.5s var(--ease); z-index: 1; }
+.viewer-loader { width: 96px; height: 1px; background: rgba(243, 238, 232, 0.14); position: relative; overflow: hidden; }
+.viewer-loader::after { content: ""; position: absolute; inset: 0; width: 40%; background: #f3eee8; animation: viewer-load 1.2s var(--ease) infinite; }
+@keyframes viewer-load { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) { .viewer-loader::after { animation: none; } }
 .viewer.is-ready .viewer-fallback { opacity: 0; pointer-events: none; }
 
 .viewer-hint {
+  z-index: 2;
   position: absolute;
   left: 50%;
   right: auto;
