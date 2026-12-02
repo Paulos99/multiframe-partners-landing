@@ -107,7 +107,7 @@ export function mountViewer(host) {
     metalness: 0,
     envMapIntensity: 0.55
   });
-  const backing = new THREE.MeshStandardMaterial({ color: "#45464a", roughness: 0.95 });
+  const backing = new THREE.MeshStandardMaterial({ color: "#2a2b2e", roughness: 0.95 });
   const backingMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), backing);
   scene.add(backingMesh);
 
@@ -220,7 +220,7 @@ export function mountViewer(host) {
       dummy.quaternion.copy(qFace[mode]);
       q.setFromEuler(new THREE.Euler(mode === "wall" ? -0.22 * lift : 0.22 * lift, 0.1 * lift, 0));
       dummy.quaternion.multiply(q);
-      const s = p <= 0 ? 0.0001 : (0.82 + 0.18 * Math.min(1, p * 1.4)) * (p >= 1 ? 1.004 : 1);
+      const s = p <= 0 ? 0.0001 : (0.82 + 0.18 * Math.min(1, p * 1.4)) * 1;
       dummy.scale.setScalar(s);
       dummy.updateMatrix();
       const slotRef = assign[i];
@@ -257,12 +257,22 @@ export function mountViewer(host) {
 
   let userActive = false;
   let idleTimer = 0;
+  let dragging = false;
+  let spring = false;
   controls.addEventListener("start", () => {
     userActive = true;
+    dragging = true;
+    spring = false;
     window.clearTimeout(idleTimer);
     kick();
   });
   controls.addEventListener("end", () => {
+    dragging = false;
+    /* Отпустили мышь/палец за пределом упора — сразу плавно возвращаем камеру. */
+    if (overAz > 0 || overY) {
+      spring = true;
+      kick();
+    }
     window.clearTimeout(idleTimer);
     idleTimer = window.setTimeout(() => {
       userActive = false;
@@ -311,7 +321,15 @@ export function mountViewer(host) {
     if (Math.abs(lightMix.value - lightMix.target) > 0.002) {
       lightMix.value += (lightMix.target - lightMix.value) * (1 - Math.exp(-dt * 3));
       lights.mix(lightMix.value);
+      /* Потолок: скользящий свет даёт зеркальные блики с одной стороны — делаем поверхность матовее. */
+      panelMat.roughness = 0.66 + 0.3 * lightMix.value;
+      panelMat.envMapIntensity = 0.55 - 0.25 * lightMix.value;
       busy = true;
+    }
+
+    if (spring && !dragging) {
+      if (stepSpring(dt)) busy = true;
+      else spring = false;
     }
 
     const viewMode = nextMode || mode;
@@ -372,18 +390,77 @@ export function mountViewer(host) {
     return true;
   }
 
-  /* OrbitControls двигает камеру прямо в обработчике указателя, поэтому ограничиваем высоту на событии change. */
+  /* Упор по горизонтали. За пределом ±AZ камера ещё немного едет (до OVER) и подъезжает к стене — как у потолка.
+     После отпускания пружина возвращает камеру: угол к упору, расстояние к прежнему. */
+  const AZ = 0.95;
+  const OVER = 0.4;
+  const ZOOM_IN = 0.2;
+  let baseR = 0;
+  let overAz = 0;
+  let overY = false;
+  let inOver = false;
+  const off = new THREE.Vector3();
+  const sph = new THREE.Spherical();
+
+  /* OrbitControls двигает камеру прямо в обработчике указателя, поэтому ограничиваем её на событии change. */
   controls.addEventListener("change", () => {
-    if (clampCamera()) camera.lookAt(controls.target);
+    if (spring && !dragging) {
+      kick();
+      return;
+    }
+    off.copy(camera.position).sub(controls.target);
+    const r = off.length();
+    const theta = Math.atan2(off.x, off.z);
+    overAz = clamp((Math.abs(theta) - AZ) / OVER, 0, 1);
+    if (overAz > 0) {
+      if (!inOver) baseR = baseR || r;
+      inOver = true;
+      off.multiplyScalar((baseR * (1 - ZOOM_IN * overAz)) / r);
+      camera.position.copy(controls.target).add(off);
+    } else if (inOver) {
+      inOver = false;
+      off.multiplyScalar(baseR / r);
+      camera.position.copy(controls.target).add(off);
+    }
+    overY = clampCamera();
+    if (overAz > 0 || overY) camera.lookAt(controls.target);
+    else if (!overY) baseR = off.length();
     kick();
   });
+
+  function stepSpring(dt) {
+    off.copy(camera.position).sub(controls.target);
+    sph.setFromVector3(off);
+    const tr = baseR || sph.radius;
+    const ty = controls.target.y;
+    const k = 1 - Math.exp(-dt * 7);
+    const tTheta = clamp(sph.theta, -AZ, AZ);
+    sph.theta += (tTheta - sph.theta) * k;
+    sph.radius += (tr - sph.radius) * k;
+    /* Потолочный упор: полярный угол не выше, чем позволяет высота камеры при текущем радиусе. */
+    const cosMin = clamp((MAX_Y - ty) / sph.radius, -1, 1);
+    const tPhi = clamp(sph.phi, Math.max(controls.minPolarAngle, Math.acos(cosMin)), controls.maxPolarAngle);
+    sph.phi += (tPhi - sph.phi) * k;
+    off.setFromSpherical(sph);
+    camera.position.copy(controls.target).add(off);
+    clampCamera();
+    camera.lookAt(controls.target);
+    const far = Math.abs(tTheta - sph.theta) > 0.002 || Math.abs(tr - sph.radius) > 0.004 || Math.abs(tPhi - sph.phi) > 0.002;
+    if (!far) {
+      overAz = 0;
+      overY = false;
+      inOver = false;
+      baseR = sph.radius;
+    }
+    return far;
+  }
 
   function applyLimits() {
     /* Не даём камере выйти из комнаты и уйти за стену. */
     controls.minPolarAngle = 0.35;
     controls.maxPolarAngle = 1.62;
-    controls.minAzimuthAngle = -0.95;
-    controls.maxAzimuthAngle = 0.95;
+    controls.minAzimuthAngle = -(AZ + OVER);
+    controls.maxAzimuthAngle = AZ + OVER;
   }
   applyLimits();
 
@@ -443,7 +520,7 @@ export function mountViewer(host) {
     gltf.scene.traverse((obj) => {
       if (obj.isMesh) geos.push(obj.geometry);
     });
-    return geos.length > 1 ? mergeGeometries(geos, false) : geos[0];
+    return trimRim(geos.length > 1 ? mergeGeometries(geos, false) : geos[0]);
   };
   const makeMesh = (geo) => {
     const mesh = new THREE.InstancedMesh(geo, panelMat, MAX_COUNT);
@@ -706,16 +783,21 @@ function buildRoom(scene, { shadows, mobile }) {
   scene.add(new THREE.HemisphereLight("#e8e4de", "#2a2826", 0.62));
 
   /* Для потолка: низкий скользящий тёплый свет вдоль плоскости, чтобы читался рельеф. */
-  const graze = new THREE.DirectionalLight("#fff0e0", 0);
-  graze.position.set(2.6, 1.7, -2.0);
-  graze.target.position.set(-1.0, ROOM.h, 0.6);
-  scene.add(graze, graze.target);
+  /* Два зеркальных скользящих света справа и слева: рельеф потолка выглядит одинаково с любой стороны. */
+  const grazeR = new THREE.DirectionalLight("#fff0e0", 0);
+  grazeR.position.set(2.6, 1.7, -2.0);
+  grazeR.target.position.set(-1.0, ROOM.h, 0.6);
+  const grazeL = new THREE.DirectionalLight("#fff0e0", 0);
+  grazeL.position.set(-2.6, 1.7, -2.0);
+  grazeL.target.position.set(1.0, ROOM.h, 0.6);
+  scene.add(grazeR, grazeR.target, grazeL, grazeL.target);
 
   return {
     mix(v) {
       /* 0 — стена, 1 — потолок */
       spots.forEach((s) => { s.intensity = (mobile ? 22 : 26) * (1 - 0.4 * v); });
-      graze.intensity = 3.0 * v;
+      grazeR.intensity = 1.7 * v;
+      grazeL.intensity = 1.7 * v;
       setBack(v);
     }
   };
@@ -1020,6 +1102,36 @@ function webglOk() {
   }
 }
 
+/* У модели по периметру плоская кромка ~12 мм: на стыке двух панелей она читалась светлой линией шириной ~2,4 см.
+   Срезаем кромку и растягиваем рельеф до границы 600×800 мм, чтобы соседние панели смыкались рельеф в рельеф. */
+function trimRim(geo) {
+  const RIM = 0.0119;
+  const hx = PANEL_W / 2;
+  const hy = PANEL_H / 2;
+  const pos = geo.attributes.position;
+  const edge = (i) => Math.min(hx - Math.abs(pos.getX(i)), hy - Math.abs(pos.getY(i)));
+  const src = geo.index ? geo.index.array : Array.from({ length: pos.count }, (_, i) => i);
+  const keep = [];
+  for (let i = 0; i < src.length; i += 3) {
+    if (edge(src[i]) > RIM && edge(src[i + 1]) > RIM && edge(src[i + 2]) > RIM) keep.push(src[i], src[i + 1], src[i + 2]);
+  }
+  /* Новая граница рельефа — там, где кончается кромка. */
+  let minEdge = Infinity;
+  for (let i = 0; i < keep.length; i++) minEdge = Math.min(minEdge, edge(keep[i]));
+  const innerX = hx - minEdge;
+  const innerY = hy - minEdge;
+  const sx = hx / innerX;
+  const sy = hy / innerY;
+  for (let i = 0; i < pos.count; i++) {
+    pos.setX(i, pos.getX(i) * sx);
+    pos.setY(i, pos.getY(i) * sy);
+  }
+  pos.needsUpdate = true;
+  geo.setIndex(keep);
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+  return geo;
+}
 function clamp(v, a, b) {
   return Math.max(a, Math.min(b, v));
 }

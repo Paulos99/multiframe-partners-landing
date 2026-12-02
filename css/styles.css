@@ -245,9 +245,8 @@ html.native-smooth { scroll-behavior: smooth; }
   white-space: nowrap;
   transition: color 0.3s;
 }
-.header-back svg { width: 18px; height: 18px; transition: transform 0.35s var(--ease); }
-.header-back:hover { color: var(--accent); }
-.header-back:hover svg { transform: translateX(-4px); }
+.header-back { cursor: default; user-select: none; }
+.header-back svg { width: 18px; height: 18px; }
 .hb-short { display: none; }
 
 .main-nav {
@@ -959,8 +958,8 @@ html.native-smooth { scroll-behavior: smooth; }
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 40px;
-  padding-top: 28px;
+  margin-top: 64px;
+  padding-top: 32px;
   border-top: 1px solid var(--line);
 }
 .intro-actions .btn { flex: 1 1 100%; }
@@ -981,7 +980,7 @@ html.native-smooth { scroll-behavior: smooth; }
     align-items: start;
     margin-top: 56px;
   }
-  .intro-actions { margin-top: 48px; }
+  .intro-actions { margin-top: 96px; }
   .intro-actions .btn { flex: 0 0 auto; white-space: nowrap; }
 }
 @media (min-width: 1040px) {
@@ -1220,3 +1219,9 @@ html.native-smooth { scroll-behavior: smooth; }
   .btn::before, .resource::after { transition: none; }
   .js .reveal { opacity: 1; transform: none; transition: none; }
 }
+
+/* --- выделение текста: зелёный акцент, белый текст; на тёмных блоках тот же --- */
+::selection { background: #00644f; color: #fff; }
+::-moz-selection { background: #00644f; color: #fff; }
+.dark ::selection, .site-footer ::selection { background: #00644f; color: #fff; }
+.dark ::-moz-selection, .site-footer ::-moz-selection { background: #00644f; color: #fff; }
