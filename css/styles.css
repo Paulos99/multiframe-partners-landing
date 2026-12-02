@@ -1230,5 +1230,5 @@ html.native-smooth { scroll-behavior: smooth; }
 .stat-kicker--ghost { visibility: hidden; }
 @media (max-width: 759px) { .stat-kicker--ghost { display: none; } }
 
-/* Маркер-выделение, как выделенный текст */
-.hl { background: #00644f; color: #fff; padding: 0 .12em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+/* Заголовок 3-го пункта зелёным */
+.benefit-note h3.note-accent { color: #00644f; }
