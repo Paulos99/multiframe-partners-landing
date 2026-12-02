@@ -9,13 +9,13 @@ var FILES = {
   tech: { title: "Технические материалы", lead: "размеры, узлы, монтаж", items: [] },
   models: { title: "3D-модели", lead: "для визуализаций и проектирования", items: [] },
   materials: { title: "Получить материалы", lead: "запросить полный комплект файлов", items: [] },
-  /* Документы подвала. На stp-multiframe.ru таких страниц нет: вставьте ссылки в DOCS, и окно не откроется. */
+  /* Документы подвала берутся с stp-russia.ru (ссылки в DOCS). */
   agreement: { title: "Пользовательское соглашение", lead: "", items: [], doc: true },
   privacy: { title: "Политика конфиденциальности", lead: "", items: [], doc: true }
 };
 var DOCS = {
-  agreement: "",
-  privacy: ""
+  agreement: "https://stp-russia.ru/user-agreement/",
+  privacy: "https://stp-russia.ru/privacy-policy/"
 };
 
 /* Единая точка подключения обработчика заявок.
