@@ -66,7 +66,14 @@ function submitLead(payload) {
   var counters = Array.prototype.slice.call(document.querySelectorAll("[data-count]"));
 
   function setCount(el, value) {
-    el.textContent = String(value) + (el.getAttribute("data-suffix") || "");
+    el.textContent = String(value);
+    var suffix = el.getAttribute("data-suffix");
+    if (suffix) {
+      var sfx = document.createElement("span");
+      sfx.className = "stat-sfx";
+      sfx.textContent = suffix;
+      el.appendChild(sfx);
+    }
   }
 
   if (!reduceMotion) {
@@ -115,14 +122,24 @@ function submitLead(payload) {
     });
   }
 
-  /* Sticky header shadow */
+  /* Шапка как на boldex: на узком экране меню раскрывается по кнопке. */
   var header = document.querySelector(".site-header");
-  function onScroll() {
-    if (!header) return;
-    header.classList.toggle("is-stuck", window.scrollY > 4);
+  var menuBtn = document.querySelector("[data-menu]");
+  if (header && menuBtn) {
+    var setMenu = function (open) {
+      header.classList.toggle("is-open", open);
+      menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    };
+    menuBtn.addEventListener("click", function () {
+      setMenu(!header.classList.contains("is-open"));
+    });
+    header.querySelectorAll(".main-nav a").forEach(function (link) {
+      link.addEventListener("click", function () { setMenu(false); });
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") setMenu(false);
+    });
   }
-  onScroll();
-  window.addEventListener("scroll", onScroll, { passive: true });
 
   /* Lead dialog */
   var dialog = document.getElementById("lead-dialog");

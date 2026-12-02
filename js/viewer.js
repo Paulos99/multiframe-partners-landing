@@ -1,9 +1,8 @@
 /* TEST: тестовый 3D-блок. Не часть презентации.
    Переговорная на Three.js. Панели StP MultiFRAME зашивают целиком одну стену (8×4) или весь потолок (8×7):
    рельеф в комнату, стык вплотную (шип-паз), единое полотно. Остальные стены и пол — обычная отделка.
-   LOD: ближние к камере тайлы — panel.glb, остальные — panel-lo.glb (только лицевая часть, ~14 тыс. треугольников).
-   Модель: assets/models/panel.glb — 600×800×57 мм, рельеф развёрнут в +Z, тыльная плоскость на z = 0,
-   нормали с изломом, упрощение ~30 % без потери рельефа, Draco. */
+   Одна лёгкая модель на все тайлы: assets/models/panel-lite.glb — 600×800×57 мм, только лицевой рельеф (~8 тыс. треугольников),
+   рельеф развёрнут в +Z, тыльная плоскость на z = 0, нормали с изломом, Draco. Тайлы — один InstancedMesh (один draw call). */
 
 import * as THREE from "three";
 import { OrbitControls } from "../assets/vendor/three/addons/controls/OrbitControls.js";
@@ -30,18 +29,19 @@ const MAX_COUNT = 56;
 /* Ракурсы: точка, куда смотрим, направление на камеру, размер кадра, который надо уместить. */
 const VIEWS = {
   wall: {
-    target: new THREE.Vector3(0, 1.36, ROOM.z0 + 0.3),
-    dir: new THREE.Vector3(0.24, 0.12, 1).normalize(),
-    fit: { w: 6.3, h: 3.1, wNarrow: 3.6 },
-    fov: 36,
-    fovNarrow: 50
+    target: new THREE.Vector3(0, 1.15, ROOM.z0 + 0.5),
+    dir: new THREE.Vector3(0.2, 0.34, 1).normalize(),
+    fit: { w: 6.4, h: 3.8, wNarrow: 3.8 },
+    fov: 38,
+    fovNarrow: 52
   },
+  /* Потолок: камера ниже и дальше, чтобы в кадре были и потолок, и пол. */
   ceiling: {
-    target: new THREE.Vector3(0.1, 2.55, -0.25),
-    dir: new THREE.Vector3(0.34, -0.36, 1).normalize(),
-    fit: { w: 3.9, h: 2.5, wNarrow: 3.0 },
-    fov: 40,
-    fovNarrow: 54
+    target: new THREE.Vector3(0.05, 1.75, -0.2),
+    dir: new THREE.Vector3(0.3, -0.02, 1).normalize(),
+    fit: { w: 6.0, h: 4.2, wNarrow: 4.2 },
+    fov: 50,
+    fovNarrow: 64
   }
 };
 
@@ -56,9 +56,10 @@ export function mountViewer(host) {
   const memory = navigator.deviceMemory || 8;
   const lowEnd = cores <= 4 || memory <= 3;
   const mobile = narrow || lowEnd;
-  const shadows = !lowEnd;
+  /* Тени только на десктопе: на телефоне вместо них запечённые пятна под мебелью. */
+  const shadows = !mobile;
   /* В автотестах (navigator.webdriver) камера не покачивается, чтобы снимки были стабильными. */
-  const swayOn = !reduce && !lowEnd && !navigator.webdriver;
+  const swayOn = !reduce && !mobile && !navigator.webdriver;
 
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -69,7 +70,7 @@ export function mountViewer(host) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowEnd ? 1.25 : mobile ? 1.6 : 2));
+  renderer.setPixelRatio(mobile ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
   if (shadows) {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -118,7 +119,7 @@ export function mountViewer(host) {
   const OUT_EACH = reduce ? 0.001 : 0.3;
   let STAGGER = 0;
   let OUT_STAGGER = 0;
-  const HI_COUNT = lowEnd ? 0 : mobile ? 6 : 14;
+  const HI_COUNT = 0;
   let hiMesh = null;
   let loMesh = null;
   let assign = [];
@@ -229,6 +230,8 @@ export function mountViewer(host) {
   }
 
   /* --- Камера --- */
+  /* Лёгкое покачивание камеры — только первые секунды после появления блока, дальше кадры не рисуются. */
+  const SWAY_SECONDS = 9;
   const sway = { t: 0 };
   const desired = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: 40 };
 
@@ -306,9 +309,7 @@ export function mountViewer(host) {
   let onScreen = true;
   let ready = false;
   let lastTick = performance.now();
-  let lastDraw = 0;
-  const minFrame = mobile ? 1000 / 32 : 0;
-  const lightMix = { value: 0, target: 0 };
+    const lightMix = { value: 0, target: 0 };
 
   function frame(now) {
     if (!running) return;
@@ -342,8 +343,9 @@ export function mountViewer(host) {
 
     const viewMode = nextMode || mode;
     if (!userActive) {
-      if (swayOn) sway.t += dt;
-      const angle = swayOn ? Math.sin(sway.t * 0.32) * 0.07 : 0;
+      const swaying = swayOn && sway.t < SWAY_SECONDS;
+      if (swaying) sway.t += dt;
+      const angle = swayOn ? Math.sin(Math.min(sway.t, SWAY_SECONDS) * 0.32) * 0.07 : 0;
       computeView(viewMode, angle);
       const k = 1 - Math.exp(-dt * 2.4);
       const far = camera.position.distanceTo(desired.pos) > 0.002 || controls.target.distanceTo(desired.target) > 0.002;
@@ -354,14 +356,11 @@ export function mountViewer(host) {
         camera.updateProjectionMatrix();
         busy = true;
       }
-      if (swayOn) busy = true;
+      if (swaying) busy = true;
     }
 
     const moved = controls.update();
-    if ((busy || moved) && now - lastDraw >= minFrame) {
-      renderer.render(scene, camera);
-      lastDraw = now;
-    }
+    if (busy || moved) renderer.render(scene, camera);
     if (busy || moved) requestAnimationFrame(frame);
     else running = false;
   }
@@ -436,7 +435,6 @@ export function mountViewer(host) {
   });
 
   /* --- Модель --- */
-  const modelUrl = new URL("../assets/models/panel.glb", import.meta.url).href;
   const draco = new DRACOLoader();
   draco.setDecoderPath(new URL("../assets/vendor/three/draco/gltf/", import.meta.url).href);
   draco.setWorkerLimit(1);
@@ -450,7 +448,7 @@ export function mountViewer(host) {
   camera.fov = desired.fov;
   camera.updateProjectionMatrix();
 
-  const loUrl = new URL("../assets/models/panel-lo.glb", import.meta.url).href;
+  const loUrl = new URL("../assets/models/panel-lite.glb", import.meta.url).href;
   const toGeo = (gltf) => {
     const geos = [];
     gltf.scene.traverse((obj) => {
@@ -467,7 +465,6 @@ export function mountViewer(host) {
     return mesh;
   };
   const jobs = [loader.loadAsync(loUrl)];
-  if (HI_COUNT > 0) jobs.push(loader.loadAsync(modelUrl));
   return Promise.all(jobs).then(([lo, hi]) => {
     loMesh = makeMesh(toGeo(lo));
     if (hi) hiMesh = makeMesh(toGeo(hi));
@@ -481,6 +478,8 @@ export function mountViewer(host) {
     host.dataset.sceneReady = "1";
     host.dataset.sceneMode = mode;
     renderer.render(scene, camera);
+    /* ?perf=1 — выдаёт рендерер для замеров в автотестах. */
+    if (/[?&]perf=1/.test(location.search)) window.__mfp = { renderer, scene, camera, controls };
     kick();
   }).catch((error) => {
     console.warn("viewer", error);
@@ -492,18 +491,18 @@ export function mountViewer(host) {
 
 function buildRoom(scene, { shadows, mobile }) {
   /* Тёмный переговорный зал: ковролин, длинный тёмный стол, кожаные кресла с хромом,
-     встроенные споты, тёплая LED-линия по периметру потолка, ТВ на торцевой стене, растение, маркерная доска.
+     встроенные споты, тёплая LED-линия по периметру потолка. Боковые стены пустые: на них ничего нет.
      Окна нет. Скользящий свет споты сверху вниз по панельной стене — главный приём, его не трогать. */
   const W = ROOM.x1 - ROOM.x0;
   const D = ROOM.z1 - ROOM.z0;
   const cx = (ROOM.x0 + ROOM.x1) / 2;
   const cz = (ROOM.z0 + ROOM.z1) / 2;
 
-  const wallMat = new THREE.MeshStandardMaterial({ color: "#55585b", roughness: 0.92, map: noiseTexture(256, 210, 8, 2) });
+  const wallMat = new THREE.MeshStandardMaterial({ color: "#4c4f52", roughness: 0.92, map: noiseTexture(256, 210, 8, 2) });
   const ceilMat = new THREE.MeshStandardMaterial({ color: "#2c2d2e", roughness: 0.95 });
   const carpetTex = carpetTexture(mobile ? 256 : 512);
   carpetTex.repeat.set(5, 6);
-  const carpet = new THREE.MeshStandardMaterial({ color: "#2a2928", roughness: 1, map: carpetTex });
+  const carpet = new THREE.MeshStandardMaterial({ color: "#3a3835", roughness: 0.96, map: carpetTex, envMapIntensity: 0.6 });
   const walnut = new THREE.MeshStandardMaterial({ color: "#1a1918", roughness: 0.38, metalness: 0.08, map: woodTexture(mobile ? 512 : 1024), envMapIntensity: 0.5 });
   const blackMetal = new THREE.MeshStandardMaterial({ color: "#151515", roughness: 0.35, metalness: 0.7 });
   const leather = new THREE.MeshStandardMaterial({ color: "#121213", roughness: 0.42, metalness: 0, envMapIntensity: 0.9 });
@@ -517,22 +516,50 @@ function buildRoom(scene, { shadows, mobile }) {
   floor.receiveShadow = shadows;
   scene.add(floor);
 
+  /* Запечённый тёплый отсвет на полу у панельной стены (аддитивная плоскость, без источников света). */
+  const floorGlow = new THREE.Mesh(
+    new THREE.PlaneGeometry(W * 0.9, 3.4),
+    new THREE.MeshBasicMaterial({ map: floorGlowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })
+  );
+  floorGlow.rotation.x = -Math.PI / 2;
+  floorGlow.position.set(cx, 0.003, ROOM.z0 + 1.7);
+  floorGlow.renderOrder = 1;
+  scene.add(floorGlow);
+
   const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(W, D), ceilMat);
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.set(cx, ROOM.h, cz);
   scene.add(ceiling);
 
+  /* Четыре стены — одна геометрия, один draw call. */
+  const wallGeos = [];
   const wall = (w, pos, ry) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, ROOM.h), wallMat);
-    m.position.copy(pos);
-    m.rotation.y = ry;
-    m.receiveShadow = shadows;
-    scene.add(m);
+    const g = new THREE.PlaneGeometry(w, ROOM.h);
+    g.rotateY(ry);
+    g.translate(pos.x, pos.y, pos.z);
+    wallGeos.push(g);
   };
   wall(W, new THREE.Vector3(cx, ROOM.h / 2, ROOM.z0), 0);
   wall(D, new THREE.Vector3(ROOM.x0, ROOM.h / 2, cz), Math.PI / 2);
   wall(D, new THREE.Vector3(ROOM.x1, ROOM.h / 2, cz), -Math.PI / 2);
   wall(W, new THREE.Vector3(cx, ROOM.h / 2, ROOM.z1), Math.PI);
+  const walls = new THREE.Mesh(mergeGeometries(wallGeos), wallMat);
+  walls.receiveShadow = shadows;
+  scene.add(walls);
+
+  /* Плинтус по периметру: чёткая линия «стена — пол», пол читается как пол. */
+  const skirt = [];
+  const skirtH = 0.09;
+  const addSkirt = (sx, sz, x, z) => {
+    const g = new THREE.BoxGeometry(sx, skirtH, sz);
+    g.translate(x, skirtH / 2, z);
+    skirt.push(g);
+  };
+  addSkirt(W, 0.02, cx, ROOM.z0 + 0.01);
+  addSkirt(W, 0.02, cx, ROOM.z1 - 0.01);
+  addSkirt(0.02, D, ROOM.x0 + 0.01, cz);
+  addSkirt(0.02, D, ROOM.x1 - 0.01, cz);
+  scene.add(new THREE.Mesh(mergeGeometries(skirt), blackMetal));
 
   /* Тёплая LED-линия по периметру потолка (светится сама, без источников света). */
   const led = [];
@@ -547,16 +574,8 @@ function buildRoom(scene, { shadows, mobile }) {
   strip(0.02, D - 0.16, ROOM.x0 + 0.03, cz);
   strip(0.02, D - 0.16, ROOM.x1 - 0.03, cz);
   scene.add(new THREE.Mesh(mergeGeometries(led), ledMat));
-  /* мягкий отсвет LED на стенах у потолка */
-  [[ROOM.x0 + 0.002, Math.PI / 2, D], [ROOM.x1 - 0.002, -Math.PI / 2, D]].forEach(([x, ry, len]) => {
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.7), new THREE.MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, toneMapped: false }));
-    glow.position.set(x, ROOM.h - 0.35, cz);
-    glow.rotation.y = ry;
-    scene.add(glow);
-  });
-
   /* Длинный стол на 10 мест: столешница из тёмного ореха, опоры из чёрного металла. */
-  const TABLE = { w: 3.4, d: 1.15, x: 0.1, z: -0.05 };
+  const TABLE = { w: 3.4, d: 1.15, x: 0, z: 0.15 };
   const table = new THREE.Group();
   const topGeo = new THREE.ExtrudeGeometry(roundedRect(TABLE.w, TABLE.d, 0.12), { depth: 0.035, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2, curveSegments: 8 });
   topGeo.rotateX(-Math.PI / 2);
@@ -566,27 +585,32 @@ function buildRoom(scene, { shadows, mobile }) {
   top.castShadow = shadows;
   top.receiveShadow = shadows;
   table.add(top);
+  const metalParts = [];
   [-1.05, 1.05].forEach((x) => {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.7), blackMetal);
-    leg.position.set(x, 0.36, 0);
-    leg.castShadow = shadows;
-    table.add(leg);
+    const g = new THREE.BoxGeometry(0.08, 0.72, 0.7);
+    g.translate(x, 0.36, 0);
+    metalParts.push(g);
   });
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.08, 0.06), blackMetal);
-  beam.position.set(0, 0.6, 0);
-  table.add(beam);
+  const beamGeo = new THREE.BoxGeometry(2.1, 0.08, 0.06);
+  beamGeo.translate(0, 0.6, 0);
+  metalParts.push(beamGeo);
+  const metal = new THREE.Mesh(mergeGeometries(metalParts), blackMetal);
+  metal.castShadow = shadows;
+  table.add(metal);
   table.position.set(TABLE.x, 0, TABLE.z);
+  /* Стол вытянут к панельной стене (как на референсе): по бокам виден пол. */
+  table.rotation.y = Math.PI / 2;
   scene.add(table);
-  scene.add(contactShadow(TABLE.w + 0.8, TABLE.d + 0.8, 0.5, new THREE.Vector3(TABLE.x, 0.002, TABLE.z)));
+  const contacts = [contactGeo(TABLE.d + 0.8, TABLE.w + 0.8, TABLE.x, TABLE.z, 0.002)];
 
   /* Кожаные кресла с хромом: одна геометрия, инстансы. */
   const chair = chairGeometry();
   const seats = [];
-  [-1.2, -0.4, 0.4, 1.2].forEach((x, i) => {
-    seats.push([x + TABLE.x + (i % 2 ? 0.03 : -0.02), TABLE.z - 0.78, 0.06 * (i % 2 ? 1 : -1)]);
-    seats.push([x + TABLE.x + (i % 2 ? -0.03 : 0.02), TABLE.z + 0.8, Math.PI + 0.07 * (i % 2 ? -1 : 1)]);
+  [-1.2, -0.4, 0.4, 1.2].forEach((dz, i) => {
+    const j = i % 2 ? 1 : -1;
+    seats.push([TABLE.x - 0.78 - 0.02 * j, TABLE.z + dz + 0.03 * j, Math.PI / 2 + 0.06 * j]);
+    seats.push([TABLE.x + 0.8 + 0.02 * j, TABLE.z + dz - 0.03 * j, -Math.PI / 2 - 0.07 * j]);
   });
-  seats.push([TABLE.x + TABLE.w / 2 + 0.5, TABLE.z, -Math.PI / 2 + 0.05]);
   const leatherChairs = new THREE.InstancedMesh(chair.fabric, leather, seats.length);
   const chromeChairs = new THREE.InstancedMesh(chair.metal, chrome, seats.length);
   const o = new THREE.Object3D();
@@ -596,42 +620,13 @@ function buildRoom(scene, { shadows, mobile }) {
     o.updateMatrix();
     leatherChairs.setMatrixAt(i, o.matrix);
     chromeChairs.setMatrixAt(i, o.matrix);
-    scene.add(contactShadow(0.9, 0.9, 0.5, new THREE.Vector3(x, 0.003, z)));
+    contacts.push(contactGeo(0.9, 0.9, x, z, 0.003));
   });
+  scene.add(contactMesh(contacts));
   [leatherChairs, chromeChairs].forEach((m) => {
     m.castShadow = shadows;
     scene.add(m);
   });
-
-  /* ТВ на торцевой (левой) стене и низкая тумба под ним. */
-  const tv = new THREE.Group();
-  const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.86, 1.5), new THREE.MeshStandardMaterial({ color: "#0b0b0c", roughness: 0.3, metalness: 0.4 }));
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.46, 0.82), new THREE.MeshStandardMaterial({ color: "#050608", roughness: 0.12, metalness: 0.2, emissive: "#0d1a24", emissiveMap: screenTexture(), emissiveIntensity: 1, envMapIntensity: 1.2 }));
-  screen.rotation.y = Math.PI / 2;
-  screen.position.x = 0.016;
-  tv.add(bezel, screen);
-  tv.position.set(ROOM.x0 + 0.03, 1.45, TABLE.z);
-  scene.add(tv);
-  const cabinet = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 1.9), walnut);
-  cabinet.position.set(ROOM.x0 + 0.21, 0.25, TABLE.z);
-  cabinet.castShadow = shadows;
-  cabinet.receiveShadow = shadows;
-  scene.add(cabinet);
-
-  /* Маркерная доска на правой стене. */
-  const board = new THREE.Group();
-  const frameB = new THREE.Mesh(new THREE.BoxGeometry(0.025, 1.04, 1.64), new THREE.MeshStandardMaterial({ color: "#9a9da1", roughness: 0.3, metalness: 0.9 }));
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.0), new THREE.MeshStandardMaterial({ color: "#e9e9e6", roughness: 0.18, envMapIntensity: 0.6 }));
-  face.rotation.y = -Math.PI / 2;
-  face.position.x = -0.014;
-  const tray = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 1.5), frameB.material);
-  tray.position.set(-0.03, -0.53, 0);
-  board.add(frameB, face, tray);
-  board.position.set(ROOM.x1 - 0.015, 1.45, 0.9);
-  scene.add(board);
-
-  /* Растение в углу у панельной стены. */
-  scene.add(makePlant(new THREE.Vector3(ROOM.x1 - 0.55, 0, ROOM.z0 + 0.58), shadows));
 
   /* Встроенные точечные светильники в потолке (рамки-кольца и светящиеся линзы). */
   const downs = [];
@@ -646,22 +641,20 @@ function buildRoom(scene, { shadows, mobile }) {
     lensGeo.push(g);
   });
   scene.add(new THREE.Mesh(mergeGeometries(lensGeo), downMat));
-  /* свет над столом: два мягких спота, один с тенью */
-  [-0.7, 0.9].forEach((x, i) => {
-    const sp = new THREE.SpotLight("#f0e0c8", 12, 4.2, 0.75, 0.95, 1.4);
-    sp.position.set(x + TABLE.x, ROOM.h - 0.1, TABLE.z);
-    sp.target.position.set(x + TABLE.x, 0, TABLE.z);
-    if (shadows && i === 0) {
-      sp.castShadow = true;
-      sp.shadow.mapSize.set(mobile ? 512 : 1024, mobile ? 512 : 1024);
-      sp.shadow.radius = 8;
-      sp.shadow.bias = -0.0005;
-      sp.shadow.normalBias = 0.03;
-      sp.shadow.camera.near = 0.5;
-      sp.shadow.camera.far = 4;
-    }
-    scene.add(sp, sp.target);
-  });
+  /* свет над столом: один широкий спот (с тенью на десктопе) */
+  const sp = new THREE.SpotLight("#f0e0c8", 20, 5, 0.95, 0.95, 1.3);
+  sp.position.set(TABLE.x, ROOM.h - 0.1, TABLE.z);
+  sp.target.position.set(TABLE.x, 0, TABLE.z);
+  if (shadows) {
+    sp.castShadow = true;
+    sp.shadow.mapSize.set(512, 512);
+    sp.shadow.radius = 6;
+    sp.shadow.bias = -0.0005;
+    sp.shadow.normalBias = 0.03;
+    sp.shadow.camera.near = 0.5;
+    sp.shadow.camera.far = 4;
+  }
+  scene.add(sp, sp.target);
 
   /* Скользящий свет по панельной стене: встроенные споты у стены, бьют сверху вниз. */
   const trackZ = ROOM.z0 + 0.62;
@@ -677,7 +670,7 @@ function buildRoom(scene, { shadows, mobile }) {
     spot.target.position.set(x * 1.05, 0.9, ROOM.z0);
     if (shadows && i === 2) {
       spot.castShadow = true;
-      spot.shadow.mapSize.set(1024, 1024);
+      spot.shadow.mapSize.set(768, 768);
       spot.shadow.radius = 6;
       spot.shadow.bias = -0.0004;
       spot.shadow.normalBias = 0.02;
@@ -690,141 +683,21 @@ function buildRoom(scene, { shadows, mobile }) {
   scene.add(new THREE.Mesh(mergeGeometries(washLens), downMat));
 
   /* Общий тёплый рассеянный свет — тёмно, но читаемо. */
-  scene.add(new THREE.HemisphereLight("#e8e4de", "#1a1918", 0.4));
-  const fill = new THREE.PointLight("#e8dcc8", 1.85, 7, 1.4);
-  fill.position.set(1.6, 2.2, 2.4);
-  scene.add(fill);
+  scene.add(new THREE.HemisphereLight("#e8e4de", "#2a2826", 0.62));
 
   /* Для потолка: низкий скользящий тёплый свет вдоль плоскости, чтобы читался рельеф. */
-  const graze = new THREE.DirectionalLight("#ffe2c2", 0);
+  const graze = new THREE.DirectionalLight("#fff0e0", 0);
   graze.position.set(2.6, 1.7, -2.0);
   graze.target.position.set(-1.0, ROOM.h, 0.6);
   scene.add(graze, graze.target);
-  const uplight = new THREE.PointLight("#ffe6c8", 0, 4.5, 1.6);
-  uplight.position.set(0.05, 1.55, -0.35);
-  scene.add(uplight);
 
   return {
     mix(v) {
       /* 0 — стена, 1 — потолок */
       spots.forEach((s) => { s.intensity = (mobile ? 22 : 26) * (1 - 0.4 * v); });
-      graze.intensity = 3.4 * v;
-      uplight.intensity = 2.4 * v;
+      graze.intensity = 3.0 * v;
     }
   };
-}
-
-function makePlant(pos, shadows) {
-  /* Фикус / оливка в высоком тёмном кашпо — по референсу конференц-зала. */
-  const g = new THREE.Group();
-  const potMat = new THREE.MeshStandardMaterial({ color: "#1a1918", roughness: 0.48, metalness: 0.08 });
-  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.155, 0.74, 32), potMat);
-  pot.position.y = 0.37;
-  pot.castShadow = shadows;
-  pot.receiveShadow = shadows;
-  g.add(pot);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.175, 0.01, 8, 32), potMat);
-  rim.rotation.x = Math.PI / 2;
-  rim.position.y = 0.74;
-  g.add(rim);
-  const soil = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.155, 0.155, 0.03, 20),
-    new THREE.MeshStandardMaterial({ color: "#2a241c", roughness: 1 })
-  );
-  soil.position.y = 0.71;
-  g.add(soil);
-
-  const bark = new THREE.MeshStandardMaterial({ color: "#3f382e", roughness: 0.88 });
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.038, 0.52, 8), bark);
-  trunk.position.y = 0.98;
-  trunk.castShadow = shadows;
-  g.add(trunk);
-
-  const r = rng(11);
-  const branchGeos = [];
-  const forks = [
-    { y: 1.12, rotZ:  0.45, rotY: 0.3,  len: 0.42, rad: 0.012 },
-    { y: 1.18, rotZ: -0.5,  rotY: 2.2,  len: 0.38, rad: 0.011 },
-    { y: 1.22, rotZ:  0.25, rotY: 3.8,  len: 0.34, rad: 0.01 },
-    { y: 1.28, rotZ: -0.2,  rotY: 5.1,  len: 0.3,  rad: 0.009 }
-  ];
-  forks.forEach((f) => {
-    const b = new THREE.CylinderGeometry(f.rad * 0.7, f.rad, f.len, 6);
-    b.translate(0, f.len / 2, 0);
-    b.rotateZ(f.rotZ);
-    b.rotateY(f.rotY);
-    b.translate(0, f.y, 0);
-    branchGeos.push(b);
-  });
-  const branches = new THREE.Mesh(mergeGeometries(branchGeos.map((x) => ensureNonIndexedCompat(x))), bark);
-  branches.castShadow = shadows;
-  g.add(branches);
-
-  const leafMats = [
-    new THREE.MeshStandardMaterial({ color: "#3a4f32", roughness: 0.58, side: THREE.DoubleSide }),
-    new THREE.MeshStandardMaterial({ color: "#4a5f3a", roughness: 0.55, side: THREE.DoubleSide }),
-    new THREE.MeshStandardMaterial({ color: "#2e4228", roughness: 0.62, side: THREE.DoubleSide })
-  ];
-  const buckets = [[], [], []];
-  const leafCount = 320;
-  for (let i = 0; i < leafCount; i++) {
-    const leaf = new THREE.PlaneGeometry(0.038, 0.07);
-    const ang = r() * Math.PI * 2;
-    const u = r();
-    const rad = 0.05 + Math.sqrt(u) * 0.28;
-    const y = 1.22 + r() * 0.82;
-    const taper = Math.max(0, 1 - Math.abs((y - 1.6) / 0.75));
-    const x = Math.cos(ang) * rad * (0.55 + taper * 0.6);
-    const z = Math.sin(ang) * rad * (0.55 + taper * 0.6);
-    leaf.rotateX(-0.55 - r() * 0.7);
-    leaf.rotateZ((r() - 0.5) * 0.55);
-    leaf.rotateY(ang + (r() - 0.5) * 0.5);
-    leaf.translate(x, y, z);
-    buckets[i % 3].push(leaf);
-  }
-  leafMats.forEach((mat, i) => {
-    const mesh = new THREE.Mesh(mergeGeometries(buckets[i].map((x) => ensureNonIndexedCompat(x))), mat);
-    mesh.castShadow = shadows;
-    g.add(mesh);
-  });
-
-  g.position.copy(pos);
-  return g;
-}
-
-function glowTexture() {
-  const c = document.createElement("canvas");
-  c.width = 4;
-  c.height = 128;
-  const ctx = c.getContext("2d");
-  const gr = ctx.createLinearGradient(0, 0, 0, 128);
-  gr.addColorStop(0, "rgba(232,200,150,0.22)");
-  gr.addColorStop(1, "rgba(255,184,110,0)");
-  ctx.fillStyle = gr;
-  ctx.fillRect(0, 0, 4, 128);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-function screenTexture() {
-  const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 144;
-  const ctx = c.getContext("2d");
-  const gr = ctx.createLinearGradient(0, 0, 256, 144);
-  gr.addColorStop(0, "#0e2a24");
-  gr.addColorStop(1, "#050a0d");
-  ctx.fillStyle = gr;
-  ctx.fillRect(0, 0, 256, 144);
-  ctx.fillStyle = "rgba(0,160,120,0.55)";
-  ctx.fillRect(28, 60, 54, 5);
-  ctx.fillStyle = "rgba(255,255,255,0.35)";
-  ctx.fillRect(28, 72, 110, 3);
-  ctx.fillRect(28, 80, 80, 3);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
 }
 
 function carpetTexture(size) {
@@ -1029,27 +902,50 @@ function woodTexture(size) {
   return tex;
 }
 
-function contactShadow(w, d, strength, pos) {
+let contactTex = null;
+function contactTexture() {
+  if (contactTex) return contactTex;
   const c = document.createElement("canvas");
   c.width = c.height = 128;
   const ctx = c.getContext("2d");
   const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
-  g.addColorStop(0, `rgba(36,32,28,${strength})`);
-  g.addColorStop(0.55, `rgba(36,32,28,${strength * 0.45})`);
-  g.addColorStop(1, "rgba(36,32,28,0)");
+  g.addColorStop(0, "rgba(20,18,16,0.62)");
+  g.addColorStop(0.55, "rgba(20,18,16,0.28)");
+  g.addColorStop(1, "rgba(20,18,16,0)");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 128, 128);
-  const tex = new THREE.CanvasTexture(c);
+  contactTex = new THREE.CanvasTexture(c);
+  return contactTex;
+}
+function contactGeo(w, d, x, z, y) {
+  const g = new THREE.PlaneGeometry(w, d);
+  g.rotateX(-Math.PI / 2);
+  g.translate(x, y, z);
+  return g;
+}
+function contactMesh(geos) {
   const m = new THREE.Mesh(
-    new THREE.PlaneGeometry(w, d),
-    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false })
+    mergeGeometries(geos),
+    new THREE.MeshBasicMaterial({ map: contactTexture(), transparent: true, depthWrite: false, toneMapped: false })
   );
-  m.rotation.x = -Math.PI / 2;
-  m.position.copy(pos);
   m.renderOrder = 1;
   return m;
 }
-
+function floorGlowTexture() {
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 64;
+  const ctx = c.getContext("2d");
+  const g = ctx.createRadialGradient(64, 0, 2, 64, 0, 64);
+  g.addColorStop(0, "rgba(255,214,176,0.26)");
+  g.addColorStop(0.5, "rgba(255,204,160,0.09)");
+  g.addColorStop(1, "rgba(255,200,150,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 function webglOk() {
   try {
     const probe = document.createElement("canvas");

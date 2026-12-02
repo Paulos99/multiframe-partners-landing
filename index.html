@@ -22,34 +22,33 @@
   <a class="skip" href="#content">К содержанию</a>
 
   <header class="site-header">
-    <div class="container header-inner">
+    <div class="header-inner">
       <a class="logo-link" href="#top">
-        <!-- Логотип с https://multiframe.boldex.ru/wa-data/public/site/themes/multiframe/css/images/logo.svg -->
         <img src="assets/logo/logo.svg" width="252" height="47" alt="StP MultiFRAME">
       </a>
-      <button class="btn btn-header" type="button" data-open="cooperation">Обсудить сотрудничество</button>
+      <nav class="main-nav" id="main-nav" aria-label="Разделы страницы">
+        <a href="#scene-test">3D-просмотр</a>
+        <a href="#gallery">Галерея</a>
+        <a href="#resources">Ресурсы</a>
+      </nav>
+      <button class="header-contact" type="button" data-open="cooperation">Обсудить сотрудничество</button>
+      <button class="mob-nav" type="button" aria-label="Меню" aria-expanded="false" aria-controls="main-nav" data-menu>
+        <svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M5 9h20M5 15h20M5 21h20"></path></svg>
+      </button>
     </div>
   </header>
 
   <main id="content">
     <section class="intro" aria-labelledby="page-title">
-      <div class="intro-grid">
-        <div class="intro-copy">
-          <div class="intro-copy-inner">
-            <h1 id="page-title" class="reveal">Для дизайнеров</h1>
-            <h2 class="product-title reveal" style="--d: 0.06s">Звукоизоляционные системы&nbsp;StP&nbsp;MultiFRAME</h2>
-            <p class="lead reveal" style="--d: 0.12s">Предназначены для звукоизоляции от внешних и внутренних источников шума, а также для создания акустического комфорта и избавления от эффекта эха в пространстве.</p>
-            <div class="intro-actions reveal" style="--d: 0.18s">
-              <button class="btn" type="button" data-open="cooperation">Обсудить сотрудничество</button>
-              <button class="btn btn-ghost" type="button" data-open="reward">Система StP MultiFRAME уже в проекте? Получить вознаграждение</button>
-            </div>
-          </div>
+      <div class="container intro-inner">
+        <h1 id="page-title" class="reveal">Для дизайнеров</h1>
+        <div class="intro-body">
+          <h2 class="product-title reveal" style="--d: 0.08s">Звукоизоляционные системы&nbsp;StP&nbsp;MultiFRAME</h2>
+          <p class="lead reveal" style="--d: 0.16s">Предназначены для звукоизоляции от внешних и внутренних источников шума, а также для создания акустического комфорта и избавления от эффекта эха в пространстве.</p>
         </div>
-        <div class="intro-visual reveal" style="--d: 0.2s">
-          <picture>
-            <source type="image/webp" srcset="assets/img/hero-panel.webp 800w, assets/img/hero-panel-2x.webp 1600w" sizes="(min-width: 1040px) 50vw, calc(100vw - 40px)">
-            <img src="assets/img/hero-panel.jpg" width="1600" height="1824" alt="Рельеф панели StP MultiFRAME" fetchpriority="high" decoding="async">
-          </picture>
+        <div class="intro-actions reveal" style="--d: 0.26s">
+          <button class="btn" type="button" data-open="cooperation">Обсудить сотрудничество</button>
+          <button class="btn btn-ghost" type="button" data-open="reward">Система StP MultiFRAME уже в проекте? Получить вознаграждение</button>
         </div>
       </div>
     </section>
@@ -61,7 +60,7 @@
             <h3>
               <span class="stat" aria-hidden="true">
                 <span class="stat-kicker">До</span>
-                <span class="stat-num" data-count="30" data-suffix="%">30%</span>
+                <span class="stat-num" data-count="30" data-suffix="%">30<span class="stat-sfx">%</span></span>
               </span>
               <span class="benefit-label" aria-hidden="true">бонус от стоимости материалов</span>
               <span class="sr-only">До 30% — бонус от стоимости материалов</span>
@@ -71,7 +70,7 @@
           <article class="benefit reveal" style="--d: 0.08s">
             <h3>
               <span class="stat" aria-hidden="true">
-                <span class="stat-num" data-count="100" data-suffix="+">100+</span>
+                <span class="stat-num" data-count="100" data-suffix="+">100<span class="stat-sfx">+</span></span>
               </span>
               <span class="benefit-label" aria-hidden="true">материалов, необходимых для работы (чертежи, сертификаты, 3D-модели, калькуляторы)</span>
               <span class="sr-only">100+ материалов, необходимых для работы (чертежи, сертификаты, 3D-модели, калькуляторы)</span>
@@ -86,7 +85,7 @@
       </div>
     </section>
 
-    <section class="section properties">
+    <section class="section properties band">
       <div class="container">
         <div class="prop-grid">
           <article class="prop reveal" style="--d: 0s">
@@ -103,7 +102,7 @@
     </section>
 
     <!-- TEST: тестовый 3D-блок, не из презентации. Панели закрывают всю стену или весь потолок. -->
-    <section class="scene-test" id="scene-test" aria-labelledby="scene-title">
+    <section class="scene-test dark" id="scene-test" aria-labelledby="scene-title">
       <div class="container scene-top">
         <div class="scene-copy reveal">
           <h2 id="scene-title">Тестовый просмотр</h2>
@@ -159,7 +158,7 @@
       </div>
     </section>
 
-    <section class="section resources" id="resources" aria-labelledby="resources-title">
+    <section class="section resources dark" id="resources" aria-labelledby="resources-title">
       <div class="container">
         <div class="section-head reveal">
           <h2 id="resources-title">Ресурсы для проектирования и монтажа</h2>
@@ -254,10 +253,10 @@
     </section>
   </main>
 
-  <footer class="site-footer">
+  <footer class="site-footer dark">
     <div class="container footer-inner">
       <a class="footer-brand" href="#top">
-        <img src="assets/logo/logo.svg" width="252" height="47" alt="">
+        <img src="assets/logo/logo-dark.svg" width="252" height="47" alt="">
         <span>Для дизайнеров</span>
       </a>
       <a class="footer-link" href="https://multiframe.boldex.ru/" target="_blank" rel="noopener noreferrer">Подробнее о производителе и материале<span class="sr-only"> (откроется в новой вкладке)</span></a>
