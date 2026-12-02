@@ -49,6 +49,10 @@ jobs:
         with:
           path: _site
 
+      # Сразу после загрузки список артефактов иногда ещё пустой, и deploy-pages падает.
+      - name: Wait for Pages artifact
+        run: sleep 15
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
