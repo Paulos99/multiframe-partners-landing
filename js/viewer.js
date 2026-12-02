@@ -91,8 +91,10 @@ export function mountViewer(host) {
   controls.dampingFactor = 0.08;
   controls.enablePan = false;
   controls.rotateSpeed = 0.6;
-  controls.zoomSpeed = 0.6;
-  controls.touches.ONE = undefined;
+  /* Колесо мыши листает страницу: зум выключен, OrbitControls не вызывает preventDefault на wheel. */
+  controls.enableZoom = false;
+  /* Касание: вертикальный свайп листает страницу (touch-action: pan-y), горизонтальный вращает сцену. */
+  controls.touches.ONE = THREE.TOUCH.ROTATE;
   controls.touches.TWO = THREE.TOUCH.DOLLY_ROTATE;
   canvas.style.touchAction = "pan-y";
 
@@ -268,41 +270,12 @@ export function mountViewer(host) {
     }, 3800);
   });
 
-  /* Телефон: одно касание включает поворот, двумя пальцами — сразу. */
-  let armed = false;
-  let armTimer = 0;
-  let pointerDown = null;
-  function setArmed(next) {
-    armed = next;
-    controls.touches.ONE = next ? THREE.TOUCH.ROTATE : undefined;
-    canvas.style.touchAction = next ? "none" : "pan-y";
-    host.classList.toggle("is-armed", next);
-    if (hint) {
-      hint.textContent = next ? "Ведите пальцем, чтобы повернуть" : hintIdle();
-    }
-    window.clearTimeout(armTimer);
-    if (next) armTimer = window.setTimeout(() => setArmed(false), 6000);
-  }
   function hintIdle() {
     return window.matchMedia("(hover: none)").matches
-      ? "Коснитесь сцены, чтобы повернуть"
+      ? "Проведите по сцене, чтобы повернуть"
       : "Потяните мышью, чтобы осмотреть";
   }
   if (hint) hint.textContent = hintIdle();
-  canvas.addEventListener("pointerdown", (event) => {
-    if (event.pointerType !== "touch") return;
-    pointerDown = { x: event.clientX, y: event.clientY, id: event.pointerId };
-  });
-  canvas.addEventListener("pointerup", (event) => {
-    if (!pointerDown || event.pointerId !== pointerDown.id) return;
-    const dx = event.clientX - pointerDown.x;
-    const dy = event.clientY - pointerDown.y;
-    pointerDown = null;
-    if (dx * dx + dy * dy < 64) setArmed(!armed);
-  });
-  canvas.addEventListener("touchmove", (event) => {
-    if (armed || event.touches.length > 1) event.preventDefault();
-  }, { passive: false });
 
   /* --- Цикл отрисовки: только когда что-то меняется --- */
   let running = false;
@@ -389,10 +362,26 @@ export function mountViewer(host) {
     kick();
   }
 
+  /* Камера не опускается ниже пола и не поднимается выше потолка комнаты. */
+  const MIN_Y = 0.5;
+  const MAX_Y = ROOM.h - 0.2;
+  function clampCamera() {
+    const y = camera.position.y;
+    if (y >= MIN_Y && y <= MAX_Y) return false;
+    camera.position.y = clamp(y, MIN_Y, MAX_Y);
+    return true;
+  }
+
+  /* OrbitControls двигает камеру прямо в обработчике указателя, поэтому ограничиваем высоту на событии change. */
+  controls.addEventListener("change", () => {
+    if (clampCamera()) camera.lookAt(controls.target);
+    kick();
+  });
+
   function applyLimits() {
     /* Не даём камере выйти из комнаты и уйти за стену. */
     controls.minPolarAngle = 0.35;
-    controls.maxPolarAngle = 2.4;
+    controls.maxPolarAngle = 1.62;
     controls.minAzimuthAngle = -0.95;
     controls.maxAzimuthAngle = 0.95;
   }
@@ -507,7 +496,6 @@ function buildRoom(scene, { shadows, mobile }) {
   const blackMetal = new THREE.MeshStandardMaterial({ color: "#151515", roughness: 0.35, metalness: 0.7 });
   const leather = new THREE.MeshStandardMaterial({ color: "#121213", roughness: 0.42, metalness: 0, envMapIntensity: 0.9 });
   const chrome = new THREE.MeshStandardMaterial({ color: "#d9dbde", roughness: 0.16, metalness: 1, envMapIntensity: 1.4 });
-  const ledMat = new THREE.MeshBasicMaterial({ color: "#e8c89a", toneMapped: false });
   const downMat = new THREE.MeshBasicMaterial({ color: "#fff2dc" });
 
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), carpet);
@@ -561,19 +549,51 @@ function buildRoom(scene, { shadows, mobile }) {
   addSkirt(0.02, D, ROOM.x1 - 0.01, cz);
   scene.add(new THREE.Mesh(mergeGeometries(skirt), blackMetal));
 
-  /* Тёплая LED-линия по периметру потолка (светится сама, без источников света). */
-  const led = [];
-  const ledY = ROOM.h - 0.055;
-  const strip = (sx, sz, x, z) => {
-    const g = new THREE.BoxGeometry(sx, 0.008, sz);
-    g.translate(x, ledY, z);
-    led.push(g);
+  /* LED-лента по периметру потолка, ровно в стыке «стена — потолок».
+     Лента и её свечение — плоскости на самой стене, повёрнутые внутрь комнаты (как и стена, односторонние):
+     когда стена гаснет у камеры, вместе с ней гаснет и лента. Свечение — аддитивный градиент без источников света. */
+  const ribbonH = 0.035;
+  const ribbonY = ROOM.h - 0.07; /* ниже слоя потолочных панелей (0,057 м), чтобы не прятаться за рельефом */
+  const GLOW_H = 1.0;
+  const wallDefs = [
+    { w: W, pos: new THREE.Vector3(cx, 0, ROOM.z0), ry: 0, n: new THREE.Vector3(0, 0, 1), back: true },
+    { w: D, pos: new THREE.Vector3(ROOM.x0, 0, cz), ry: Math.PI / 2, n: new THREE.Vector3(1, 0, 0) },
+    { w: D, pos: new THREE.Vector3(ROOM.x1, 0, cz), ry: -Math.PI / 2, n: new THREE.Vector3(-1, 0, 0) },
+    { w: W, pos: new THREE.Vector3(cx, 0, ROOM.z1), ry: Math.PI, n: new THREE.Vector3(0, 0, -1) }
+  ];
+  const plane = (w, h, def, y, off) => {
+    const g = new THREE.PlaneGeometry(w, h);
+    g.rotateY(def.ry);
+    g.translate(def.pos.x + def.n.x * off, y, def.pos.z + def.n.z * off);
+    return g;
   };
-  strip(W - 0.16, 0.02, cx, ROOM.z0 + 0.075);
-  strip(W - 0.16, 0.02, cx, ROOM.z1 - 0.03);
-  strip(0.02, D - 0.16, ROOM.x0 + 0.03, cz);
-  strip(0.02, D - 0.16, ROOM.x1 - 0.03, cz);
-  scene.add(new THREE.Mesh(mergeGeometries(led), ledMat));
+  const ledMat = new THREE.MeshBasicMaterial({ color: "#f0cf9f", toneMapped: false });
+  const glowWallMat = new THREE.MeshBasicMaterial({
+    map: ledGlowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false
+  });
+  /* У панельной стены ленту и свечение выносим вперёд панелей (рельеф 0,057 м); в режиме потолка возвращаем к стене. */
+  const BACK_OFF = 0.07;
+  const ribbonBack = new THREE.Mesh(plane(W, ribbonH, wallDefs[0], ribbonY, 0), ledMat);
+  const glowBack = new THREE.Mesh(plane(W, GLOW_H, wallDefs[0], ROOM.h - GLOW_H / 2 - 0.04, 0), glowWallMat);
+  glowBack.renderOrder = 2;
+  const ribbonSides = new THREE.Mesh(mergeGeometries(wallDefs.slice(1).map((d) => plane(d.w, ribbonH, d, ribbonY, 0.006))), ledMat);
+  const glowSides = new THREE.Mesh(mergeGeometries(wallDefs.slice(1).map((d) => plane(d.w, GLOW_H, d, ROOM.h - GLOW_H / 2 - 0.04, 0.01))), glowWallMat);
+  glowSides.renderOrder = 2;
+  /* Свечение на потолочных панелях: плоскость под рельефом, градиент только у кромки. */
+  const glowCeil = new THREE.Mesh(
+    new THREE.PlaneGeometry(W, D),
+    new THREE.MeshBasicMaterial({ map: ledGlowCeilTexture(W, D), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })
+  );
+  glowCeil.rotation.x = Math.PI / 2;
+  glowCeil.position.set(cx, ROOM.h - 0.066, cz);
+  glowCeil.renderOrder = 2;
+  const setBack = (ceilingMix) => {
+    const front = ceilingMix < 0.5;
+    ribbonBack.position.z = front ? BACK_OFF : 0.006;
+    glowBack.position.z = front ? BACK_OFF + 0.012 : 0.01;
+  };
+  setBack(0);
+  scene.add(ribbonBack, glowBack, ribbonSides, glowSides, glowCeil);
   /* Длинный стол на 10 мест: столешница из тёмного ореха, опоры из чёрного металла. */
   const TABLE = { w: 3.4, d: 1.15, x: 0, z: 0.15 };
   const table = new THREE.Group();
@@ -696,6 +716,7 @@ function buildRoom(scene, { shadows, mobile }) {
       /* 0 — стена, 1 — потолок */
       spots.forEach((s) => { s.intensity = (mobile ? 22 : 26) * (1 - 0.4 * v); });
       graze.intensity = 3.0 * v;
+      setBack(v);
     }
   };
 }
@@ -930,6 +951,50 @@ function contactMesh(geos) {
   );
   m.renderOrder = 1;
   return m;
+}
+function ledGlowTexture() {
+  /* Вертикальный градиент: тёплый у стыка (верх), затухает вниз. v=1 — верх плоскости. */
+  const c = document.createElement("canvas");
+  c.width = 4;
+  c.height = 128;
+  const ctx = c.getContext("2d");
+  const g = ctx.createLinearGradient(0, 0, 0, 128);
+  g.addColorStop(0, "rgba(255,206,150,0.42)");
+  g.addColorStop(0.18, "rgba(255,200,145,0.2)");
+  g.addColorStop(0.55, "rgba(255,196,140,0.05)");
+  g.addColorStop(1, "rgba(255,190,135,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 4, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+function ledGlowCeilTexture(W, D) {
+  /* Рамка-градиент по периметру потолка: свет ленты ложится на потолочные панели у стыка со стенами. */
+  const pxPerM = 64;
+  const cw = Math.round(W * pxPerM);
+  const ch = Math.round(D * pxPerM);
+  const c = document.createElement("canvas");
+  c.width = cw;
+  c.height = ch;
+  const ctx = c.getContext("2d");
+  ctx.globalCompositeOperation = "lighter";
+  const fall = 0.75 * pxPerM;
+  const edge = (x0, y0, x1, y1, rx, ry, rw, rh) => {
+    const g = ctx.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, "rgba(255,206,150,0.34)");
+    g.addColorStop(0.3, "rgba(255,200,145,0.12)");
+    g.addColorStop(1, "rgba(255,190,135,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(rx, ry, rw, rh);
+  };
+  edge(0, 0, fall, 0, 0, 0, fall, ch);
+  edge(cw, 0, cw - fall, 0, cw - fall, 0, fall, ch);
+  edge(0, 0, 0, fall, 0, 0, cw, fall);
+  edge(0, ch, 0, ch - fall, 0, ch - fall, cw, fall);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 function floorGlowTexture() {
   const c = document.createElement("canvas");

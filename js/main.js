@@ -8,7 +8,14 @@ var LINKS = {
 var FILES = {
   tech: { title: "Технические материалы", lead: "размеры, узлы, монтаж", items: [] },
   models: { title: "3D-модели", lead: "для визуализаций и проектирования", items: [] },
-  materials: { title: "Получить материалы", lead: "запросить полный комплект файлов", items: [] }
+  materials: { title: "Получить материалы", lead: "запросить полный комплект файлов", items: [] },
+  /* Документы подвала. На stp-multiframe.ru таких страниц нет: вставьте ссылки в DOCS, и окно не откроется. */
+  agreement: { title: "Пользовательское соглашение", lead: "", items: [], doc: true },
+  privacy: { title: "Политика конфиденциальности", lead: "", items: [], doc: true }
+};
+var DOCS = {
+  agreement: "",
+  privacy: ""
 };
 
 /* Единая точка подключения обработчика заявок.
@@ -122,9 +129,16 @@ function submitLead(payload) {
     });
   }
 
-  /* Шапка как на boldex: на узком экране меню раскрывается по кнопке. */
-  var header = document.querySelector(".site-header");
+  /* Шапка: матовая, следует за страницей. На узком экране меню раскрывается по кнопке. */
+  var header = document.querySelector("[data-header]");
   var menuBtn = document.querySelector("[data-menu]");
+  if (header) {
+    var onScroll = function () {
+      header.classList.toggle("is-scrolled", window.scrollY > 8);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+  }
   if (header && menuBtn) {
     var setMenu = function (open) {
       header.classList.toggle("is-open", open);
@@ -133,13 +147,24 @@ function submitLead(payload) {
     menuBtn.addEventListener("click", function () {
       setMenu(!header.classList.contains("is-open"));
     });
-    header.querySelectorAll(".main-nav a").forEach(function (link) {
+    header.querySelectorAll(".main-nav a, .nav-cta").forEach(function (link) {
       link.addEventListener("click", function () { setMenu(false); });
     });
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape") setMenu(false);
     });
+    window.matchMedia("(min-width: 1181px)").addEventListener("change", function () { setMenu(false); });
   }
+
+  /* Документы в подвале: ссылка из DOCS или окно «скоро появится». */
+  document.querySelectorAll("[data-doc]").forEach(function (link) {
+    var key = link.getAttribute("data-doc");
+    if (DOCS[key]) {
+      link.href = DOCS[key];
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+    }
+  });
 
   /* Lead dialog */
   var dialog = document.getElementById("lead-dialog");
@@ -327,7 +352,11 @@ function submitLead(payload) {
         list.appendChild(li);
       });
       empty.hidden = true;
+    } else if (data.doc) {
+      document.getElementById("files-empty").textContent = "Документ скоро появится";
+      empty.hidden = false;
     } else {
+      document.getElementById("files-empty").textContent = "Файлы скоро появятся";
       for (var i = 0; i < 3; i++) {
         var sk = document.createElement("li");
         sk.className = "file-skeleton";
@@ -341,6 +370,12 @@ function submitLead(payload) {
     filesDialog.showModal();
   }
   document.addEventListener("click", function (event) {
+    var doc = event.target.closest("[data-doc]");
+    if (doc && !DOCS[doc.getAttribute("data-doc")]) {
+      event.preventDefault();
+      openFiles(doc.getAttribute("data-doc"), doc);
+      return;
+    }
     var opener = event.target.closest("[data-files]");
     if (opener) {
       event.preventDefault();

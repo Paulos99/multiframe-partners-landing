@@ -21,17 +21,26 @@
 <body id="top">
   <a class="skip" href="#content">К содержанию</a>
 
-  <header class="site-header">
+  <header class="site-header" data-header>
     <div class="header-inner">
-      <a class="logo-link" href="#top">
-        <img src="assets/logo/logo.svg" width="252" height="47" alt="StP MultiFRAME">
-      </a>
+      <div class="header-left">
+        <a class="header-back" href="https://stp-multiframe.ru/" aria-label="Назад, на stp-multiframe.ru">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg>
+          <span class="hb-long" aria-hidden="true">На stp-multiframe.ru</span>
+          <span class="hb-short" aria-hidden="true">Назад</span>
+        </a>
+        <a class="logo-link" href="#top">
+          <img src="assets/logo/logo.svg" width="252" height="47" alt="StP MultiFRAME">
+        </a>
+      </div>
       <nav class="main-nav" id="main-nav" aria-label="Разделы страницы">
+        <a href="#terms">Условия</a>
         <a href="#scene-test">3D-просмотр</a>
-        <a href="#gallery">Галерея</a>
+        <a href="#gallery">Проекты</a>
         <a href="#resources">Ресурсы</a>
+        <button class="btn nav-cta" type="button" data-open="cooperation">Обсудить сотрудничество</button>
       </nav>
-      <button class="header-contact" type="button" data-open="cooperation">Обсудить сотрудничество</button>
+      <button class="header-cta" type="button" data-open="cooperation">Обсудить сотрудничество</button>
       <button class="mob-nav" type="button" aria-label="Меню" aria-expanded="false" aria-controls="main-nav" data-menu>
         <svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M5 9h20M5 15h20M5 21h20"></path></svg>
       </button>
@@ -53,7 +62,7 @@
       </div>
     </section>
 
-    <section class="section benefits">
+    <section class="section benefits" id="terms" aria-label="Условия сотрудничества">
       <div class="container">
         <div class="benefit-grid">
           <article class="benefit reveal" style="--d: 0s">
@@ -101,11 +110,11 @@
       </div>
     </section>
 
-    <!-- TEST: тестовый 3D-блок, не из презентации. Панели закрывают всю стену или весь потолок. -->
+    <!-- 3D-просмотр: блок не из презентации. Панели закрывают всю стену или весь потолок. -->
     <section class="scene-test dark" id="scene-test" aria-labelledby="scene-title">
       <div class="container scene-top">
         <div class="scene-copy reveal">
-          <h2 id="scene-title">Тестовый просмотр</h2>
+          <h2 id="scene-title">3D-просмотр</h2>
           <p class="scene-lead">Панели StP MultiFRAME на всю стену или весь потолок.</p>
         </div>
         <div class="mode-switch reveal" role="group" aria-label="Куда смонтировать панель">
@@ -115,9 +124,9 @@
       </div>
       <div class="viewer-wrap">
         <div class="viewer" data-viewer>
-          <img class="viewer-fallback" src="assets/img/scene-fallback.jpg" width="1440" height="900" alt="Тестовая сцена: тёмно-серые панели StP MultiFRAME на всю стену переговорной">
-          <canvas tabindex="0" aria-label="Тестовая сцена с панелью StP MultiFRAME. Можно повернуть."></canvas>
-          <p class="viewer-hint">Нажмите на сцену, чтобы повернуть. На телефоне можно двумя пальцами</p>
+          <img class="viewer-fallback" src="assets/img/scene-fallback.jpg" width="1440" height="900" alt="3D-просмотр: тёмно-серые панели StP MultiFRAME на всю стену переговорной">
+          <canvas tabindex="0" aria-label="3D-просмотр панелей StP MultiFRAME. Сцену можно повернуть."></canvas>
+          <p class="viewer-hint">Потяните мышью, чтобы осмотреть</p>
         </div>
       </div>
     </section>
@@ -129,9 +138,8 @@
             <button class="btn" type="button" data-open="cooperation">Обсудить сотрудничество</button>
             <button class="btn btn-ghost" type="button" data-open="reward">Система StP MultiFRAME уже в проекте? Получить вознаграждение</button>
           </div>
-          <a class="text-link" href="https://multiframe.boldex.ru/" target="_blank" rel="noopener noreferrer">
+          <a class="text-link" href="https://stp-multiframe.ru/">
             Подробнее о производителе и материале
-            <span class="sr-only">(откроется в новой вкладке)</span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M5 12h14M13 6l6 6-6 6"></path>
             </svg>
@@ -254,12 +262,50 @@
   </main>
 
   <footer class="site-footer dark">
-    <div class="container footer-inner">
-      <a class="footer-brand" href="#top">
-        <img src="assets/logo/logo-dark.svg" width="252" height="47" alt="">
-        <span>Для дизайнеров</span>
-      </a>
-      <a class="footer-link" href="https://multiframe.boldex.ru/" target="_blank" rel="noopener noreferrer">Подробнее о производителе и материале<span class="sr-only"> (откроется в новой вкладке)</span></a>
+    <div class="container">
+      <div class="footer-main">
+        <div class="footer-brand-col">
+          <a class="footer-brand" href="#top">
+            <img src="assets/logo/logo-dark.svg" width="252" height="47" alt="StP MultiFRAME">
+          </a>
+          <p class="brand-desc">Для дизайнеров. Звукоизоляционные системы StP&nbsp;MultiFRAME</p>
+          <div class="footer-contact">
+            <a href="mailto:stp-russia@stplus.ru">stp-russia@stplus.ru</a>
+            <span class="footer-social">
+              <a href="https://vk.com/stpmultiframe" target="_blank" rel="noopener noreferrer">VK<span class="sr-only"> (откроется в новой вкладке)</span></a>
+              <a href="https://t.me/stpmultiframe" target="_blank" rel="noopener noreferrer">Telegram<span class="sr-only"> (откроется в новой вкладке)</span></a>
+            </span>
+          </div>
+        </div>
+        <div class="footer-cols">
+          <nav class="footer-col" aria-labelledby="fc-page">
+            <h3 id="fc-page">Страница</h3>
+            <a href="#terms">Условия</a>
+            <a href="#scene-test">3D-просмотр</a>
+            <a href="#gallery">Проекты</a>
+            <a href="#resources">Ресурсы</a>
+          </nav>
+          <nav class="footer-col" aria-labelledby="fc-res">
+            <h3 id="fc-res">Ресурсы</h3>
+            <a href="https://stp-multiframe.ru/calc/" target="_blank" rel="noopener noreferrer">Калькулятор звукоизоляции<span class="sr-only"> (откроется в новой вкладке)</span></a>
+            <a href="https://stp-multiframe.ru/problemomer/" target="_blank" rel="noopener noreferrer">Проблемомер<span class="sr-only"> (откроется в новой вкладке)</span></a>
+            <button type="button" data-files="tech">Технические материалы</button>
+            <button type="button" data-files="models">3D-модели</button>
+          </nav>
+          <nav class="footer-col" aria-labelledby="fc-info">
+            <h3 id="fc-info">Информация</h3>
+            <a href="https://stp-multiframe.ru/">Подробнее о производителе и материале</a>
+            <button type="button" data-open="cooperation">Обсудить сотрудничество</button>
+          </nav>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>© 2026 StP-Russia. Все права защищены.</p>
+        <p class="footer-docs">
+          <a href="#" data-doc="agreement">Пользовательское соглашение</a>
+          <a href="#" data-doc="privacy">Политика конфиденциальности</a>
+        </p>
+      </div>
     </div>
   </footer>
 
