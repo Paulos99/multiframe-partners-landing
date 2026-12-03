@@ -109,16 +109,22 @@
       </div>
     </section>
 
-    <!-- 3D-просмотр: блок не из презентации. Панели закрывают всю стену или весь потолок. -->
+    <!-- 3D-просмотр: блок не из презентации. Два помещения, панели на стене и на потолке одновременно. -->
     <section class="scene-test dark" id="scene-test" aria-labelledby="scene-title">
       <div class="container scene-top">
         <div class="scene-copy reveal">
           <h2 id="scene-title">3D-просмотр</h2>
-          <p class="scene-lead">Панели StP MultiFRAME на всю стену или весь потолок.</p>
+          <p class="scene-lead">Панели StP MultiFRAME сразу на&nbsp;стене и&nbsp;на&nbsp;потолке. Выберите помещение и&nbsp;поверхность.</p>
         </div>
-        <div class="mode-switch reveal" role="group" aria-label="Куда смонтировать панель">
-          <button class="mode-btn" type="button" data-mode="wall" aria-pressed="true">Стена</button>
-          <button class="mode-btn" type="button" data-mode="ceiling" aria-pressed="false">Потолок</button>
+        <div class="scene-controls reveal">
+          <div class="mode-switch" role="group" aria-label="Помещение">
+            <button class="mode-btn" type="button" data-space="meeting" aria-pressed="true">Переговорная</button>
+            <button class="mode-btn" type="button" data-space="lobby" aria-pressed="false">Лобби</button>
+          </div>
+          <div class="mode-switch" role="group" aria-label="Поверхность">
+            <button class="mode-btn" type="button" data-mode="wall" aria-pressed="true">Стена</button>
+            <button class="mode-btn" type="button" data-mode="ceiling" aria-pressed="false">Потолок</button>
+          </div>
         </div>
       </div>
       <div class="viewer-wrap">

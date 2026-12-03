@@ -526,6 +526,15 @@ html.native-smooth { scroll-behavior: smooth; }
   color: #f3eee8;
 }
 
+.scene-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 28px;
+}
+.scene-controls .mode-switch { align-self: auto; }
+.viewer[aria-busy="true"] .viewer-fallback { transition-duration: 0.45s; }
+
 .viewer-wrap { width: 100%; }
 .viewer {
   position: relative;
