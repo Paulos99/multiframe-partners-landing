@@ -17,6 +17,11 @@
   }
   </script>
   <script>document.documentElement.classList.add("js");</script>
+  <link rel="preload" href="assets/img/hero-interior.webp" as="image" type="image/webp" media="(min-width: 900px)">
+  <link rel="preload" href="assets/models/wavy.glb" as="fetch" crossorigin>
+  <link rel="preload" href="assets/vendor/three/draco/gltf/draco_wasm_wrapper.js" as="fetch" crossorigin>
+  <link rel="preload" href="assets/vendor/three/draco/gltf/draco_decoder.wasm" as="fetch" crossorigin>
+  <script type="module" src="js/hero.bundle.js"></script>
 </head>
 <body id="top">
   <a class="skip" href="#content">К содержанию</a>
@@ -46,12 +51,16 @@
   </header>
 
   <main id="content">
-    <section class="intro" aria-labelledby="page-title">
+    <section class="intro dark" aria-labelledby="page-title">
       <div class="container intro-inner">
         <h1 id="page-title" class="reveal">Для дизайнеров</h1>
         <div class="hero3d" data-hero3d>
-          <picture><source media="(max-width: 899px)" srcset="assets/img/wavy-poster-m.webp"><img class="hero3d-poster" src="assets/img/wavy-poster.webp" width="800" height="800" alt="Панель StP MultiFRAME Wavy" decoding="async" fetchpriority="high"></picture>
           <canvas tabindex="0" role="img" aria-label="Панель StP MultiFRAME Wavy в 3D. Потяните, чтобы повернуть; стрелки влево и вправо вращают с клавиатуры."></canvas>
+          <div class="hero3d-loader" aria-hidden="true">
+            <svg viewBox="0 0 48 48"><circle class="hero3d-track" cx="24" cy="24" r="20" pathLength="100"></circle><circle class="hero3d-arc" cx="24" cy="24" r="20" pathLength="100"></circle></svg>
+            <span class="hero3d-pct"></span>
+          </div>
+
         </div>
         <div class="intro-body">
           <h2 class="product-title reveal" style="--d: 0.08s">Звукоизоляционные системы&nbsp;StP&nbsp;MultiFRAME</h2>
@@ -59,7 +68,7 @@
         </div>
         <div class="intro-actions reveal" style="--d: 0.26s">
           <button class="btn" type="button" data-open="cooperation">Обсудить сотрудничество</button>
-          <button class="btn btn-ghost" type="button" data-open="reward">Система StP MultiFRAME уже в проекте? Получить вознаграждение</button>
+          <button class="btn btn-ghost" type="button" data-open="reward"><span class="btn-stack"><span class="btn-line">Система StP MultiFRAME уже в проекте?</span><span class="btn-line">Получить вознаграждение</span></span></button>
         </div>
       </div>
     </section>
@@ -139,7 +148,7 @@
         <div class="cta-inner reveal">
           <div class="cta-actions">
             <button class="btn" type="button" data-open="cooperation">Обсудить сотрудничество</button>
-            <button class="btn btn-ghost" type="button" data-open="reward">Система StP MultiFRAME уже в проекте? Получить вознаграждение</button>
+            <button class="btn btn-ghost" type="button" data-open="reward"><span class="btn-stack"><span class="btn-line">Система StP MultiFRAME уже в проекте?</span><span class="btn-line">Получить вознаграждение</span></span></button>
           </div>
           <a class="text-link" href="https://stp-multiframe.ru/">
             Подробнее о производителе и материале

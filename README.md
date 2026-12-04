@@ -40,3 +40,11 @@ GitHub Pages, источник — GitHub Actions (`.github/workflows/pages.yml`
 
 - Калькулятор звукоизоляции: https://stp-multiframe.ru/calc/, проблемомер: https://stp-multiframe.ru/problemomer/ — константы `LINKS` вверху `js/main.js`.
 - «Технические материалы», «3D-модели», «Получить материалы» открывают окно под файлы. TODO: заполнить `FILES` в `js/main.js`.
+
+## Первый экран: панель Wavy в интерьере
+
+- Модель: `assets/models/wavy.glb` (~395 КБ, Draco + webp 512 px). Сцена и вращение: `js/hero3d.js`, вход `js/hero-entry.js`.
+- Бандл `js/hero.bundle.js` (three без лишнего + загрузчики) собирается командой `tools/build-hero.sh` (нужен esbuild). После правок в `js/hero3d.js` или `js/hero-entry.js` пересоберите.
+- Фон-интерьер: `assets/img/hero-interior.webp`, кадр 21:9 (утверждённый v6; в кадр добавлен паркет из исходника 16:9, пропорция 21:9 сохранена). На телефоне — `assets/img/hero-interior-m.webp` (правая часть комнаты). Якорь `cover` — `--hero-pos: 80% 100%` (правый угол и низ кадра, паркет не обрезается на широких экранах). Замена: положите новый файл 21:9 и при необходимости подгоните `--hero-pos` и `--hx/--hf/--hs`. Затемнение слева — в `.hero3d::before`.
+- Положение панели задают `--hx`, `--hf`, `--hs` у `.hero3d` (угол панели на паркете, доли ширины и высоты блока; высота панели). Есть отдельные значения для телефона, 900–1439 px и широких экранов от 2000 px.
+- Запасная картинка (reduced-motion, нет WebGL): `assets/img/wavy-poster*.webp`, обновляется `tools/hero_poster.py`.

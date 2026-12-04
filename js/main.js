@@ -410,21 +410,6 @@ function submitLead(payload) {
     });
   }
 
-  /* Первый экран: панель Wavy грузится сразу после отрисовки страницы. */
-  var heroHost = document.querySelector("[data-hero3d]");
-  if (heroHost) {
-    var startHero = function () {
-      import("./hero3d.js").then(function (mod) {
-        return mod.mountHero(heroHost);
-      }).catch(function (error) {
-        heroHost.dataset["static"] = "1";
-        console.log("hero3d", error);
-      });
-    };
-    if ("requestIdleCallback" in window) window.requestIdleCallback(startHero, { timeout: 1200 });
-    else window.setTimeout(startHero, 200);
-  }
-
   /* TEST: ленивая загрузка 3D-блока, когда он рядом с экраном. */
   var sceneHost = document.querySelector("[data-viewer]");
   if (sceneHost) {
