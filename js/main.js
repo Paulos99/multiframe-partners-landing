@@ -26,7 +26,6 @@ var FILES = {
       { name: "Панель с плоским дном", size: "3DXML (CATIA), 5,2 МБ", href: "assets/files/model-panel-flat.3dxml" }
     ]
   },
-  materials: { title: "Получить материалы", lead: "запросить полный комплект файлов", items: [] },
   /* Документы подвала берутся с stp-russia.ru (ссылки в DOCS). */
   agreement: { title: "Пользовательское соглашение", lead: "", items: [], doc: true },
   privacy: { title: "Политика конфиденциальности", lead: "", items: [], doc: true }
@@ -204,6 +203,11 @@ function submitLead(payload) {
     form.hidden = false;
     successEl.hidden = true;
     form.reset();
+    form.setAttribute("data-topic", topic);
+    if (form.elements.phone) {
+      if (topic === "materials") form.elements.phone.removeAttribute("required");
+      else form.elements.phone.setAttribute("required", "");
+    }
     clearErrors();
     if (typeof dialog.showModal === "function") dialog.showModal();
     var name = form.elements.name;
@@ -227,7 +231,14 @@ function submitLead(payload) {
   function setError(name, message) {
     var field = form.elements[name];
     var error = form.querySelector('[data-error-for="' + name + '"]');
-    if (field) field.setAttribute("aria-invalid", "true");
+    if (field) {
+      if (field.length && field[0] && field[0].type === "radio") {
+        var group = form.querySelector(".field-role");
+        if (group) group.setAttribute("aria-invalid", "true");
+      } else {
+        field.setAttribute("aria-invalid", "true");
+      }
+    }
     if (error) error.textContent = message;
   }
 
@@ -240,8 +251,13 @@ function submitLead(payload) {
     clearErrors();
     var name = form.elements.name.value.trim();
     var phone = form.elements.phone.value.trim();
-    var comment = form.elements.comment.value.trim();
+    var comment = form.elements.comment ? form.elements.comment.value.trim() : "";
+    var email = form.elements.email ? form.elements.email.value.trim() : "";
+    var roleNode = form.querySelector('input[name="role"]:checked');
+    var role = roleNode ? roleNode.value : "";
     var consent = form.elements.consent.checked;
+    var topic = topicInput.value;
+    var isMaterials = topic === "materials";
     var valid = true;
 
     if (name.length < 2) {
@@ -249,7 +265,25 @@ function submitLead(payload) {
       valid = false;
     }
     var phoneDigits = digits(phone);
-    if (phoneDigits < 10 || phoneDigits > 15) {
+    var phoneOk = phoneDigits >= 10 && phoneDigits <= 15;
+    var emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    if (isMaterials) {
+      if (!(phoneOk || emailOk)) {
+        if (!phone && !email) {
+          setError("phone", "Укажите телефон или почту");
+        } else {
+          if (phone && !phoneOk) setError("phone", "Укажите телефон");
+          if (email && !emailOk) setError("email", "Укажите почту");
+          if (!phone && !emailOk) setError("email", "Укажите почту");
+          if (!email && !phoneOk) setError("phone", "Укажите телефон");
+        }
+        valid = false;
+      }
+      if (!role) {
+        setError("role", "Выберите роль");
+        valid = false;
+      }
+    } else if (!phoneOk) {
       setError("phone", "Укажите телефон");
       valid = false;
     }
@@ -272,6 +306,8 @@ function submitLead(payload) {
           topic: topicInput.value,
           name: name,
           phone: phone,
+          email: email,
+          role: role,
           comment: comment,
           consent: true
         });
@@ -419,6 +455,79 @@ function submitLead(payload) {
   /* Окно под файлы ресурсов */
   var filesDialog = document.getElementById("files-dialog");
   var filesTrigger = null;
+  var currentFiles = [];
+  var currentFileIndex = 0;
+  var fileViewer = document.getElementById("file-viewer");
+  var fileViewerPreview = document.getElementById("file-viewer-preview");
+  var fileViewerTitle = document.getElementById("file-viewer-title");
+  var fileViewerMeta = document.getElementById("file-viewer-meta");
+  var fileViewerDownload = document.getElementById("file-viewer-download");
+  var fileViewerPrev = fileViewer ? fileViewer.querySelector("[data-viewer-prev]") : null;
+  var fileViewerNext = fileViewer ? fileViewer.querySelector("[data-viewer-next]") : null;
+  var fileViewerTrigger = null;
+  var viewerSwipeX = 0;
+
+  function fileKind(item) {
+    var href = item.href || "";
+    var ext = (href.split(".").pop() || "").toLowerCase();
+    var base = href.replace(/\.[^.]+$/, "");
+    var isPdf = ext === "pdf";
+    var isImage = /^(jpg|jpeg|png|webp|gif)$/.test(ext);
+    var thumbBase = base.replace("assets/files/", "assets/files/thumbs/");
+    return {
+      ext: ext.toUpperCase(),
+      kind: isPdf ? "pdf" : isImage ? "image" : "file",
+      thumb: (isPdf || isImage) ? thumbBase + ".webp" : "",
+      preview: (isPdf || isImage) ? thumbBase + "-lg.webp" : ""
+    };
+  }
+
+  function showFileAt(index) {
+    if (!currentFiles.length || !fileViewerPreview) return;
+    currentFileIndex = (index + currentFiles.length) % currentFiles.length;
+    var item = currentFiles[currentFileIndex];
+    var meta = fileKind(item);
+    fileViewerTitle.textContent = item.name;
+    fileViewerMeta.textContent = item.size || meta.ext;
+    fileViewerDownload.href = item.href;
+    fileViewerDownload.setAttribute("download", "");
+    fileViewerPreview.innerHTML = "";
+    if (meta.preview) {
+      var img = document.createElement("img");
+      img.src = meta.preview;
+      img.alt = item.name;
+      fileViewerPreview.appendChild(img);
+    } else if (meta.kind === "pdf") {
+      var frame = document.createElement("iframe");
+      frame.src = item.href;
+      frame.title = item.name;
+      fileViewerPreview.appendChild(frame);
+    } else {
+      var box = document.createElement("div");
+      box.className = "file-viewer-type";
+      box.appendChild(document.createTextNode(meta.ext || "FILE"));
+      var hint = document.createElement("span");
+      hint.textContent = "Откроется после скачивания";
+      box.appendChild(hint);
+      fileViewerPreview.appendChild(box);
+    }
+    var many = currentFiles.length > 1;
+    if (fileViewerPrev) fileViewerPrev.hidden = !many;
+    if (fileViewerNext) fileViewerNext.hidden = !many;
+  }
+
+  function openFileViewer(index, trigger) {
+    if (!fileViewer || !currentFiles.length) return;
+    fileViewerTrigger = trigger || null;
+    showFileAt(index);
+    if (filesDialog) filesDialog.classList.add("is-under");
+    fileViewer.showModal();
+  }
+
+  function closeFileViewer() {
+    if (fileViewer && fileViewer.open) fileViewer.close();
+  }
+
   function openFiles(key, trigger) {
     var data = FILES[key];
     if (!data || !filesDialog) return;
@@ -427,24 +536,50 @@ function submitLead(payload) {
     var list = document.getElementById("files-list");
     var empty = document.getElementById("files-empty");
     list.innerHTML = "";
+    currentFiles = data.items.slice();
     if (data.items.length) {
-      data.items.forEach(function (item) {
+      list.className = "file-grid";
+      data.items.forEach(function (item, index) {
+        var meta = fileKind(item);
         var li = document.createElement("li");
-        var a = document.createElement("a");
-        a.className = "file-row";
-        a.href = item.href;
-        a.setAttribute("download", "");
-        a.innerHTML = '<span class="file-name"></span><span class="file-size"></span>';
-        a.querySelector(".file-name").textContent = item.name;
-        a.querySelector(".file-size").textContent = item.size || "";
-        li.appendChild(a);
+        var btn = document.createElement("button");
+        btn.className = "file-thumb";
+        btn.type = "button";
+        btn.setAttribute("data-file-index", String(index));
+        var preview = document.createElement("span");
+        preview.className = "file-thumb-preview";
+        if (meta.thumb) {
+          var img = document.createElement("img");
+          img.src = meta.thumb;
+          img.alt = "";
+          img.loading = "lazy";
+          img.decoding = "async";
+          preview.appendChild(img);
+        } else {
+          var icon = document.createElement("span");
+          icon.className = "file-type-icon";
+          icon.textContent = meta.ext || "FILE";
+          preview.appendChild(icon);
+        }
+        var name = document.createElement("span");
+        name.className = "file-name";
+        name.textContent = item.name;
+        var size = document.createElement("span");
+        size.className = "file-size";
+        size.textContent = item.size || "";
+        btn.appendChild(preview);
+        btn.appendChild(name);
+        btn.appendChild(size);
+        li.appendChild(btn);
         list.appendChild(li);
       });
       empty.hidden = true;
     } else if (data.doc) {
+      list.className = "file-list";
       document.getElementById("files-empty").textContent = "Документ скоро появится";
       empty.hidden = false;
     } else {
+      list.className = "file-list";
       document.getElementById("files-empty").textContent = "Файлы скоро появятся";
       for (var i = 0; i < 3; i++) {
         var sk = document.createElement("li");
@@ -471,13 +606,94 @@ function submitLead(payload) {
       openFiles(opener.getAttribute("data-files"), opener);
       return;
     }
+    var thumb = event.target.closest("[data-file-index]");
+    if (thumb && filesDialog && filesDialog.open) {
+      event.preventDefault();
+      openFileViewer(Number(thumb.getAttribute("data-file-index")), thumb);
+      return;
+    }
+    if (event.target.closest("[data-viewer-prev]")) {
+      event.preventDefault();
+      showFileAt(currentFileIndex - 1);
+      return;
+    }
+    if (event.target.closest("[data-viewer-next]")) {
+      event.preventDefault();
+      showFileAt(currentFileIndex + 1);
+      return;
+    }
+    if (fileViewer && (event.target === fileViewer || event.target.closest("[data-close-viewer]"))) {
+      closeFileViewer();
+      return;
+    }
     if (filesDialog && (event.target === filesDialog || event.target.closest("[data-close-files]"))) {
       filesDialog.close();
     }
   });
   if (filesDialog) {
     filesDialog.addEventListener("close", function () {
+      if (fileViewer && fileViewer.open) fileViewer.close();
       if (filesTrigger) filesTrigger.focus();
+    });
+  }
+  if (fileViewer) {
+    fileViewer.addEventListener("close", function () {
+      if (filesDialog) filesDialog.classList.remove("is-under");
+      if (fileViewerPreview) fileViewerPreview.innerHTML = "";
+      if (fileViewerTrigger && typeof fileViewerTrigger.focus === "function") fileViewerTrigger.focus();
+    });
+    var stage = fileViewer.querySelector(".file-viewer-stage");
+    if (stage) {
+      stage.addEventListener("touchstart", function (event) {
+        if (event.changedTouches && event.changedTouches[0]) {
+          viewerSwipeX = event.changedTouches[0].clientX;
+        }
+      }, { passive: true });
+      stage.addEventListener("touchend", function (event) {
+        if (!event.changedTouches || !event.changedTouches[0]) return;
+        var dx = event.changedTouches[0].clientX - viewerSwipeX;
+        if (Math.abs(dx) < 40) return;
+        showFileAt(currentFileIndex + (dx < 0 ? 1 : -1));
+      }, { passive: true });
+    }
+  }
+  document.addEventListener("keydown", function (event) {
+    if (!fileViewer || !fileViewer.open || currentFiles.length < 2) return;
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      showFileAt(currentFileIndex - 1);
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      showFileAt(currentFileIndex + 1);
+    }
+  });
+
+  /* Видеоинструкция в том же модальном окне */
+  var videoDialog = document.getElementById("video-dialog");
+  var videoPlayer = document.getElementById("video-player");
+  var videoTrigger = null;
+  function closeVideo() {
+    if (videoDialog && videoDialog.open) videoDialog.close();
+  }
+  document.addEventListener("click", function (event) {
+    var openVideo = event.target.closest("[data-open-video]");
+    if (openVideo) {
+      event.preventDefault();
+      videoTrigger = openVideo;
+      if (videoDialog) videoDialog.showModal();
+      return;
+    }
+    if (videoDialog && (event.target === videoDialog || event.target.closest("[data-close-video]"))) {
+      closeVideo();
+    }
+  });
+  if (videoDialog) {
+    videoDialog.addEventListener("close", function () {
+      if (videoPlayer) {
+        videoPlayer.pause();
+        try { videoPlayer.currentTime = 0; } catch (err) {}
+      }
+      if (videoTrigger && typeof videoTrigger.focus === "function") videoTrigger.focus();
     });
   }
 

@@ -747,7 +747,7 @@ html.native-smooth { scroll-behavior: smooth; }
   background: #fff;
   border-radius: 2px;
 }
-.modal-card { padding: 28px 24px 24px; overflow: auto; }
+.modal-card { padding: 28px 24px 24px; overflow: auto; max-height: calc(100vh - 24px); }
 
 .modal-top {
   display: flex;
@@ -834,8 +834,174 @@ html.native-smooth { scroll-behavior: smooth; }
   z-index: 1;
 }
 
-.files-modal { width: min(560px, calc(100vw - 24px)); }
+.files-modal { width: min(760px, calc(100vw - 24px)); }
+.files-modal.is-under { visibility: hidden; }
 .file-list { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 0; border-top: 1px solid var(--line); }
+.file-grid {
+  list-style: none;
+  margin: 22px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 12px;
+}
+@media (min-width: 700px) {
+  .file-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 16px; }
+}
+.file-thumb {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.file-thumb-preview {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1 / 1.414;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--line);
+}
+.file-thumb-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #fff;
+}
+.file-thumb:hover .file-thumb-preview,
+.file-thumb:focus-visible .file-thumb-preview { border-color: var(--accent); }
+.file-thumb .file-name {
+  font-weight: 500;
+  font-size: 0.92rem;
+  line-height: 1.3;
+}
+.file-thumb .file-size {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.85rem;
+}
+.file-type-icon {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: var(--bg);
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+}
+
+.video-modal { width: min(920px, calc(100vw - 24px)); }
+.video-modal video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  margin-top: 20px;
+  background: #111;
+}
+.video-modal .text-link { display: inline-block; margin-top: 18px; }
+
+.file-viewer { width: min(980px, calc(100vw - 24px)); }
+.file-viewer-stage {
+  position: relative;
+  margin-top: 20px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.file-viewer-preview {
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+  max-height: calc(100vh - 260px);
+  overflow: auto;
+}
+.file-viewer-preview img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 260px);
+  width: auto;
+  height: auto;
+  margin: 0 auto;
+  background: #fff;
+}
+.file-viewer-preview iframe {
+  width: 100%;
+  height: calc(100vh - 260px);
+  min-height: 360px;
+  border: 0;
+  background: #fff;
+}
+.file-viewer-type {
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  min-height: 280px;
+  padding: 40px 16px;
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 1.6rem;
+  letter-spacing: 0.08em;
+}
+.file-viewer-type span {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.95rem;
+  letter-spacing: 0;
+}
+.file-viewer-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 1px 8px rgba(17, 17, 17, 0.12);
+}
+.file-viewer-nav.is-prev { left: 10px; }
+.file-viewer-nav.is-next { right: 10px; }
+.file-viewer-nav[hidden] { display: none; }
+.file-viewer-actions { margin-top: 20px; }
+.file-viewer-actions .btn { min-width: 160px; }
+
+.field-hint {
+  margin: -6px 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.field-role {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.field-role legend {
+  padding: 0;
+  margin-bottom: 8px;
+}
+.role-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 400;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+.role-option input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--accent);
+}
+.lead-form:not([data-topic="materials"]) [data-materials-only] { display: none; }
+.lead-form[data-topic="materials"] [data-hide-on-materials] { display: none; }
 .file-row {
   display: flex;
   justify-content: space-between;
@@ -1409,29 +1575,71 @@ html:not(.js) .hero3d-loader { display: none; }
 .resource-arrow { color: var(--dark-muted); }
 .resource:hover .resource-arrow, .resource:focus-visible .resource-arrow { color: var(--accent-lit); transform: translateX(-4px); }
 
-.resource-video { margin: 0 0 40px; }
-.resource-video h3 {
+.resource-video {
+  display: grid;
+  gap: 0;
+  width: 100%;
+  margin: 0 0 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.resource-video-title {
+  display: block;
   margin: 0;
   font-size: clamp(1.2rem, 2vw, 1.6rem);
   font-weight: 300;
   letter-spacing: -0.02em;
 }
-.resource-video p {
+.resource-video-sub {
+  display: block;
   margin: 8px 0 20px;
   color: var(--dark-muted);
 }
-.resource-video video {
+.resource-video-preview {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: #111;
+}
+.resource-video-preview img {
   display: block;
   width: 100%;
   height: auto;
   aspect-ratio: 16 / 9;
-  background: #111;
+  object-fit: cover;
 }
-.resource-video .text-link {
-  margin-top: 18px;
-  color: var(--accent-lit);
+.resource-video-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(17, 17, 17, 0.16);
+  transition: background 0.3s ease;
 }
-.resource-video .text-link:hover { color: var(--dark-text); }
+.resource-video-play svg {
+  width: 72px;
+  height: 72px;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.35));
+  transition: transform 0.4s var(--ease);
+}
+.resource-video:hover .resource-video-play,
+.resource-video:focus-visible .resource-video-play { background: rgba(17, 17, 17, 0.28); }
+.resource-video:hover .resource-video-play svg,
+.resource-video:focus-visible .resource-video-play svg { transform: scale(1.06); }
+@media (max-width: 759px) {
+  .resource-video-play svg { width: 56px; height: 56px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .resource-video-play,
+  .resource-video-play svg { transition: none; }
+  .resource-video:hover .resource-video-play svg,
+  .resource-video:focus-visible .resource-video-play svg { transform: none; }
+}
 .shot-stand { object-position: center 25%; }
 
 
