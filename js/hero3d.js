@@ -57,13 +57,13 @@ export function mountHero(host) {
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.26;
+  scene.environmentIntensity = 0.18;
   pmrem.dispose();
 
-  /* тёплый ключевой свет сверху сбоку (около 2800 K), мягкая заливка и лёгкая контровая подсветка */
-  const key = new THREE.SpotLight(0xffc8a0, 40, 8, 0.44, 0.78, 1.6);
-  key.position.set(-2.0, 2.6, 1.8);
-  key.target.position.set(0, -0.1, 0);
+  /* точечный тёплый свет (около 2800 K) сверху слева спереди: узкий луч в верхнюю половину панели, остальное в полутени */
+  const key = new THREE.SpotLight(0xffc8a0, 70, 9, 0.2, 0.85, 1.6);
+  key.position.set(-1.3, 3.0, 1.9);
+  key.target.position.set(0.02, 0.1, 0);
   key.castShadow = true;
   key.shadow.mapSize.set(light ? 512 : 1024, light ? 512 : 1024);
   key.shadow.camera.near = 0.8;
@@ -73,8 +73,8 @@ export function mountHero(host) {
   key.shadow.radius = 16;
   key.shadow.blurSamples = 22;
   scene.add(key, key.target);
-  scene.add(new THREE.HemisphereLight(0x9a8070, 0x1a100c, 0.38));
-  const rim = new THREE.DirectionalLight(0xffd0a0, 0.55);
+  scene.add(new THREE.HemisphereLight(0x9a8070, 0x1a100c, 0.2));
+  const rim = new THREE.DirectionalLight(0xffd0a0, 0.4);
   rim.position.set(1.7, 0.9, -1.6);
   scene.add(rim);
 

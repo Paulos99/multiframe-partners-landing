@@ -1036,10 +1036,10 @@ html.native-smooth { scroll-behavior: smooth; }
 .intro .btn-ghost { color: var(--dark-text); border-color: rgba(243, 238, 232, 0.45); }
 
 .hero3d {
-  --hx: 0.70; --hf: 0.80; --hs: 0.46; /* мобильная раскладка: угол панели на паркете справа */
+  --hx: 0.60; --hf: 0.90; --hs: 0.70; /* мобильная раскладка: угол панели на паркете справа */
   position: relative;
   width: calc(100% + 40px);
-  height: clamp(250px, 72vw, 310px);
+  height: clamp(320px, 96vw, 400px);
   margin: 0 -20px;
   -webkit-user-select: none;
   user-select: none;
@@ -1140,7 +1140,7 @@ html:not(.js) .hero3d-loader { display: none; }
   .intro { position: relative; overflow-x: clip; padding: 100px 0 56px; }
   .intro-inner { position: static; }
   .hero3d {
-    --hx: 0.78; --hf: 0.755; --hs: 0.32;
+    --hx: 0.75; --hf: 0.94; --hs: 0.68;
     position: absolute;
     inset: 0;
     width: auto; height: auto;
@@ -1183,14 +1183,14 @@ html:not(.js) .hero3d-loader { display: none; }
 }
 
 @media (min-width: 1181px) and (max-width: 1439px) {
-  .hero3d { --hx: 0.79; --hf: 0.755; --hs: 0.31; }
+  .hero3d { --hx: 0.75; --hf: 0.94; --hs: 0.66; }
 }
 @media (min-width: 900px) and (max-width: 1180px) {
-  .hero3d { --hx: 0.80; --hf: 0.76; --hs: 0.30; }
+  .hero3d { --hx: 0.80; --hf: 0.94; --hs: 0.57; }
   .intro-inner > .intro-actions { max-width: min(72%, 54rem); }
 }
 @media (min-width: 2000px) {
-  .hero3d { --hx: 0.78; --hf: 0.75; --hs: 0.30; }
+  .hero3d { --hx: 0.75; --hf: 0.94; --hs: 0.66; }
 }
 
 /* --- кнопки: заливка выезжает снизу --- */
