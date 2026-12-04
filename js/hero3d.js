@@ -49,7 +49,7 @@ export function mountHero(host) {
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.98;
+  renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.VSMShadowMap;
   const dprCap = light ? 1.5 : 1.75;
@@ -57,30 +57,30 @@ export function mountHero(host) {
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.22;
+  scene.environmentIntensity = 0.26;
   pmrem.dispose();
 
   /* тёплый ключевой свет сверху сбоку (около 2800 K), мягкая заливка и лёгкая контровая подсветка */
-  const key = new THREE.SpotLight(0xffc090, 28, 8, 0.46, 0.8, 1.6);
-  key.position.set(-2.4, 3.0, 1.5);
-  key.target.position.set(0.05, -0.2, 0);
+  const key = new THREE.SpotLight(0xffc8a0, 40, 8, 0.44, 0.78, 1.6);
+  key.position.set(-2.0, 2.6, 1.8);
+  key.target.position.set(0, -0.1, 0);
   key.castShadow = true;
   key.shadow.mapSize.set(light ? 512 : 1024, light ? 512 : 1024);
   key.shadow.camera.near = 0.8;
   key.shadow.camera.far = 7;
   key.shadow.bias = -0.0006;
   key.shadow.normalBias = 0.012;
-  key.shadow.radius = 12;
-  key.shadow.blurSamples = 18;
+  key.shadow.radius = 16;
+  key.shadow.blurSamples = 22;
   scene.add(key, key.target);
-  scene.add(new THREE.HemisphereLight(0x8a8078, 0x1a100c, 0.32));
-  const rim = new THREE.DirectionalLight(0xffd0a0, 0.45);
+  scene.add(new THREE.HemisphereLight(0x9a8070, 0x1a100c, 0.38));
+  const rim = new THREE.DirectionalLight(0xffd0a0, 0.55);
   rim.position.set(1.7, 0.9, -1.6);
   scene.add(rim);
 
   /* невидимый пол и правая стена: на них падает мягкая тёплая тень панели */
   const shadowMat = () => {
-    const m = new THREE.ShadowMaterial({ color: 0x140804, opacity: 0.78 });
+    const m = new THREE.ShadowMaterial({ color: 0x120804, opacity: 0.72 });
     m.depthWrite = false;
     return m;
   };
