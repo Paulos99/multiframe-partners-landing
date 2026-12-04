@@ -216,25 +216,25 @@
         <div class="section-head reveal">
           <h2 id="resources-title">Ресурсы для проектирования и монтажа</h2>
         </div>
-        <button class="resource-video reveal" type="button" data-open-video>
-          <span class="resource-video-text">
-            <span class="resource-video-title">Видеоинструкция по монтажу</span>
-            <span class="resource-video-sub">Как закрепить панель на стене или потолке</span>
-          </span>
-          <span class="resource-video-preview">
-            <img src="assets/video/multiframe-montazh-poster.webp" alt="" width="1280" height="720" decoding="async">
-            <span class="resource-video-play" aria-hidden="true">
-              <svg viewBox="0 0 72 72">
-                <circle cx="36" cy="36" r="36" fill="#fff"></circle>
-                <path d="M31 23.5v25L51 36 31 23.5z" fill="#00644f"></path>
+        <!-- Ссылки калькулятора и проблемомера — константы LINKS вверху js/main.js. Остальные карточки открывают окно под файлы. Видео — модальное окно. -->
+        <div class="resource-grid">
+          <button class="resource reveal" style="--d: 0s" type="button" data-open-video>
+            <span class="resource-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="6" width="16" height="12" rx="2"></rect>
+                <path d="m10 9 6 3-6 3V9z"></path>
               </svg>
             </span>
-          </span>
-        </button>
+            <span class="resource-text">
+              <span class="resource-title">Видеоинструкция по монтажу</span>
+              <span class="resource-sub">Как закрепить панель на стене или потолке</span>
+            </span>
+            <span class="resource-arrow" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+            </span>
+          </button>
 
-        <!-- Ссылки калькулятора и проблемомера — константы LINKS вверху js/main.js. Остальные карточки открывают окно под файлы. -->
-        <div class="resource-grid">
-          <button class="resource reveal" style="--d: 0s" type="button" data-files="tech">
+          <button class="resource reveal" style="--d: 0.06s" type="button" data-files="tech">
             <span class="resource-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M7 3.5h7l5 5V20a1.5 1.5 0 0 1-1.5 1.5h-10.5A1.5 1.5 0 0 1 5.5 20V5A1.5 1.5 0 0 1 7 3.5z"></path>
