@@ -1493,6 +1493,67 @@ html:not(.js) .hero3d-loader { display: none; }
   .hero3d { --hf: 0.88; }
 }
 
+/* Телефон (до 768 px): два варианта порядка блоков.
+   A по умолчанию: заголовок и подзаголовок, панель, абзац и кнопки.
+   B (?m=b или html.hero-m-b): заголовок, подзаголовок и абзац, панель, кнопки.
+   Десктоп и ноут не затрагиваются. */
+@media (max-width: 768px) {
+  .intro-inner {
+    display: grid;
+    grid-template-areas:
+      "title"
+      "sub"
+      "hero"
+      "lead"
+      "actions";
+  }
+  html.hero-m-b .intro-inner {
+    grid-template-areas:
+      "title"
+      "sub"
+      "lead"
+      "hero"
+      "actions";
+  }
+  .intro-inner > h1 { grid-area: title; }
+  .intro-body { display: contents; }
+  .intro .product-title {
+    grid-area: sub;
+    max-width: none;
+    margin-top: 10px;
+  }
+  .intro .lead {
+    grid-area: lead;
+    max-width: none;
+    margin-top: 16px;
+  }
+  html.hero-m-b .intro .lead { margin-top: 12px; }
+  .hero3d {
+    grid-area: hero;
+    --hx: 0.56;
+    --hf: 0.92;
+    --hs-base: 0.80;
+    --hs: 0.80;
+    width: calc(100% + 40px);
+    height: clamp(400px, 118vw, 540px);
+    margin: 18px -20px 8px;
+  }
+  .intro { --hero-pos: 55% 100%; }
+  .hero3d::before {
+    background:
+      linear-gradient(rgba(10, 6, 5, 0.1), rgba(10, 6, 5, 0.1)),
+      var(--hero-interior-m, var(--hero-interior)) var(--hero-pos) / cover no-repeat;
+    -webkit-mask-image: linear-gradient(transparent 0, #000 8%, #000 92%, transparent 100%);
+    mask-image: linear-gradient(transparent 0, #000 8%, #000 92%, transparent 100%);
+  }
+  .intro-actions {
+    grid-area: actions;
+    margin-top: 16px;
+    padding-top: 16px;
+  }
+  .hero3d-loader { top: 48%; }
+}
+
 /* --- кнопки: заливка выезжает снизу --- */
 .btn {
   position: relative;

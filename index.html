@@ -16,7 +16,10 @@
     }
   }
   </script>
-  <script>document.documentElement.classList.add("js");</script>
+  <script>
+document.documentElement.classList.add("js");
+if (/(?:^|[?&])m=b(?:&|$)/.test(location.search)) document.documentElement.classList.add("hero-m-b");
+</script>
   <link rel="preload" href="assets/img/hero-interior.webp" as="image" type="image/webp" media="(min-width: 900px)">
   <link rel="preload" href="assets/models/wavy.glb" as="fetch" crossorigin>
   <link rel="preload" href="assets/vendor/three/draco/gltf/draco_wasm_wrapper.js" as="fetch" crossorigin>
