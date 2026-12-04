@@ -808,7 +808,8 @@ html.native-smooth { scroll-behavior: smooth; }
   font-weight: 500;
 }
 .file-row:hover { color: var(--accent); background: transparent; }
-.file-size { color: var(--muted); font-weight: 400; font-size: 0.9rem; }
+.file-name { min-width: 0; }
+.file-size { color: var(--muted); font-weight: 400; font-size: 0.9rem; flex: none; }
 .file-skeleton {
   display: flex;
   justify-content: space-between;
@@ -1233,6 +1234,32 @@ html.native-smooth { scroll-behavior: smooth; }
 .resource-sub { color: var(--dark-muted); }
 .resource-arrow { color: var(--dark-muted); }
 .resource:hover .resource-arrow, .resource:focus-visible .resource-arrow { color: var(--accent-lit); transform: translateX(-4px); }
+
+.resource-video { margin: 0 0 40px; }
+.resource-video h3 {
+  margin: 0;
+  font-size: clamp(1.2rem, 2vw, 1.6rem);
+  font-weight: 300;
+  letter-spacing: -0.02em;
+}
+.resource-video p {
+  margin: 8px 0 20px;
+  color: var(--dark-muted);
+}
+.resource-video video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: #111;
+}
+.resource-video .text-link {
+  margin-top: 18px;
+  color: var(--accent-lit);
+}
+.resource-video .text-link:hover { color: var(--dark-text); }
+.shot-stand { object-position: center 25%; }
+
 
 .site-footer.dark { padding: 72px 0 36px; }
 .site-footer .footer-brand { color: var(--dark-text); }

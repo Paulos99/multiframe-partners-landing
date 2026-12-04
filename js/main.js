@@ -4,10 +4,28 @@ var LINKS = {
   problemomer: "https://stp-multiframe.ru/problemomer/"
 };
 
-/* TODO: файлы ресурсов. Формат: { name: "Узлы монтажа", size: "PDF, 2 МБ", href: "files/nodes.pdf" }. */
+/* Файлы ресурсов. Формат: { name, size, href }. */
 var FILES = {
-  tech: { title: "Технические материалы", lead: "размеры, узлы, монтаж", items: [] },
-  models: { title: "3D-модели", lead: "для визуализаций и проектирования", items: [] },
+  tech: {
+    title: "Технические материалы",
+    lead: "размеры, узлы, монтаж",
+    items: [
+      { name: "Система звукоизоляции StP MultiFrame", size: "PDF, 1,8 МБ", href: "assets/files/sistema-zvukoizolyacii-stp-multiframe.pdf" },
+      { name: "Инструкция по монтажу панелей StP MultiFrame", size: "PDF, 6 МБ", href: "assets/files/instrukciya-po-montazhu-stp-multiframe.pdf" },
+      { name: "Чертёж панели для потолка MultiFrame", size: "PDF, 752 КБ", href: "assets/files/chertezh-panel-potolok-multiframe-011226.pdf" },
+      { name: "Чертёж панели для потолка MultiFrame", size: "DWG, 2,6 МБ", href: "assets/files/chertezh-panel-potolok-multiframe-011226.dwg" },
+      { name: "Чертёж панели MultiFrame", size: "PDF, 116 КБ", href: "assets/files/chertezh-panel-multiframe-011226.pdf" },
+      { name: "Чертёж панели MultiFrame", size: "DWG, 365 КБ", href: "assets/files/chertezh-panel-multiframe-011226.dwg" }
+    ]
+  },
+  models: {
+    title: "3D-модели",
+    lead: "для визуализаций и проектирования",
+    items: [
+      { name: "Панель Wavy с вставками", size: "3DXML (CATIA), 13 МБ", href: "assets/files/model-panel-wavy-vstavka.3dxml" },
+      { name: "Панель с плоским дном", size: "3DXML (CATIA), 5,2 МБ", href: "assets/files/model-panel-flat.3dxml" }
+    ]
+  },
   materials: { title: "Получить материалы", lead: "запросить полный комплект файлов", items: [] },
   /* Документы подвала берутся с stp-russia.ru (ссылки в DOCS). */
   agreement: { title: "Пользовательское соглашение", lead: "", items: [], doc: true },
@@ -303,7 +321,7 @@ function submitLead(payload) {
     var shot = event.target.closest("[data-shot]");
     if (shot && lightbox) {
       var img = shot.querySelector("img");
-      lightboxImg.src = img.currentSrc || img.src;
+      lightboxImg.src = shot.getAttribute("data-full") || img.currentSrc || img.src;
       lightboxImg.alt = img.alt;
       lightboxTrigger = shot;
       lightbox.showModal();
