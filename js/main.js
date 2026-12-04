@@ -339,6 +339,77 @@ function submitLead(payload) {
     });
   }
 
+  /* Галерея: свёрнутый вид и плавное раскрытие */
+  var gallerySection = document.getElementById("gallery");
+  var galleryFold = document.getElementById("gallery-fold");
+  var galleryToggle = document.querySelector("[data-gallery-toggle]");
+  var GALLERY_PEEK = 0.32;
+  var galleryBusy = false;
+
+  function galleryColumnCount(grid, shot) {
+    var gridW = grid.getBoundingClientRect().width;
+    var shotW = shot.getBoundingClientRect().width;
+    if (!shotW) return 1;
+    return Math.max(1, Math.round(gridW / shotW));
+  }
+
+  function galleryCollapsedHeight() {
+    if (!galleryFold) return 0;
+    var grid = galleryFold.querySelector(".gallery-grid");
+    var shot = grid && grid.querySelector(".shot");
+    if (!shot) return 0;
+    var rowH = shot.getBoundingClientRect().height;
+    var gap = parseFloat(window.getComputedStyle(grid).rowGap) || 0;
+    var cols = galleryColumnCount(grid, shot);
+    var fullRows = cols === 1 ? 2 : 1;
+    galleryFold.style.setProperty("--shot-h", rowH + "px");
+    return fullRows * rowH + (fullRows - 1) * gap + gap + GALLERY_PEEK * rowH;
+  }
+
+  function applyGalleryCollapsed() {
+    if (!galleryFold || !gallerySection || gallerySection.classList.contains("is-open")) return;
+    galleryFold.style.maxHeight = galleryCollapsedHeight() + "px";
+  }
+
+  if (galleryFold && galleryToggle && gallerySection) {
+    applyGalleryCollapsed();
+    window.addEventListener("resize", function () {
+      if (galleryBusy) return;
+      applyGalleryCollapsed();
+    });
+    galleryFold.addEventListener("transitionend", function (event) {
+      if (event.propertyName !== "max-height") return;
+      galleryBusy = false;
+      if (gallerySection.classList.contains("is-open")) {
+        galleryFold.style.maxHeight = "none";
+      }
+    });
+    galleryToggle.addEventListener("click", function () {
+      if (galleryBusy && !reduceMotion) return;
+      var open = gallerySection.classList.contains("is-open");
+      if (open) {
+        var full = galleryFold.scrollHeight;
+        galleryFold.style.maxHeight = full + "px";
+        galleryFold.offsetHeight;
+        gallerySection.classList.remove("is-open");
+        galleryFold.style.maxHeight = galleryCollapsedHeight() + "px";
+        galleryToggle.textContent = "Показать все";
+        galleryToggle.setAttribute("aria-expanded", "false");
+        gallerySection.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+      } else {
+        gallerySection.classList.add("is-open");
+        galleryFold.style.maxHeight = galleryFold.scrollHeight + "px";
+        galleryToggle.textContent = "Свернуть";
+        galleryToggle.setAttribute("aria-expanded", "true");
+      }
+      galleryBusy = !reduceMotion;
+      if (reduceMotion) {
+        galleryBusy = false;
+        if (gallerySection.classList.contains("is-open")) galleryFold.style.maxHeight = "none";
+      }
+    });
+  }
+
   /* Ссылки ресурсов из LINKS */
   Array.prototype.slice.call(document.querySelectorAll("[data-link]")).forEach(function (el) {
     var url = LINKS[el.getAttribute("data-link")];
