@@ -40,3 +40,11 @@ GitHub Pages, источник — GitHub Actions (`.github/workflows/pages.yml`
 
 - Калькулятор звукоизоляции: https://stp-multiframe.ru/calc/, проблемомер: https://stp-multiframe.ru/problemomer/ — константы `LINKS` вверху `js/main.js`.
 - «Технические материалы», «3D-модели», «Получить материалы» открывают окно под файлы. TODO: заполнить `FILES` в `js/main.js`.
+
+## Первый экран: панель Wavy в интерьере
+
+- Модель: `assets/models/wavy.glb` (~395 КБ, Draco + webp 512 px). Сцена и вращение: `js/hero3d.js`, вход `js/hero-entry.js`.
+- Бандл `js/hero.bundle.js` (three без лишнего + загрузчики) собирается командой `tools/build-hero.sh` (нужен esbuild). После правок в `js/hero3d.js` или `js/hero-entry.js` пересоберите.
+- Фон-интерьер: `assets/img/hero-interior.webp` (черновик v1). Заменить фото: подставить файл (лучше 16:9, от 1600 px) или поменять `--hero-interior` в правиле `.intro` в `css/styles.css`. Затемнение слева и по краям — в `.hero3d::before`.
+- Положение панели задают переменные `--hx`, `--hf`, `--hs` у `.hero3d` (угол панели на полу, доли ширины и высоты блока; высота панели). Для нового фото подгоняются только они (есть отдельные значения для телефона и для 900–1439 px).
+- Запасная картинка (reduced-motion, нет WebGL): `assets/img/wavy-poster*.webp`, обновляется `tools/hero_poster.py`.
