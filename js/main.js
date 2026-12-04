@@ -90,13 +90,14 @@ function submitLead(payload) {
   var counters = Array.prototype.slice.call(document.querySelectorAll("[data-count]"));
 
   function setCount(el, value) {
-    el.textContent = String(value);
+    var target = el.querySelector(".stat-num-value") || el;
+    target.textContent = String(value);
     var suffix = el.getAttribute("data-suffix");
     if (suffix) {
       var sfx = document.createElement("span");
       sfx.className = "stat-sfx";
       sfx.textContent = suffix;
-      el.appendChild(sfx);
+      target.appendChild(sfx);
     }
   }
 
@@ -351,16 +352,126 @@ function submitLead(payload) {
   /* Gallery lightbox */
   var lightbox = document.getElementById("lightbox");
   var lightboxImg = document.getElementById("lightbox-img");
+  var lightboxCount = document.getElementById("lightbox-count");
   var lightboxTrigger = null;
+  var lightboxIndex = 0;
+  var lightboxSwapTimer = 0;
+
+  function galleryShots() {
+    return Array.prototype.slice.call(document.querySelectorAll("#gallery-list [data-shot]"));
+  }
+
+  function shotFullSrc(shot) {
+    if (!shot) return "";
+    var img = shot.querySelector("img");
+    return shot.getAttribute("data-full") || (img && (img.currentSrc || img.src)) || "";
+  }
+
+  function preloadLightboxNeighbors(index) {
+    var shots = galleryShots();
+    var n = shots.length;
+    if (n < 2) return;
+    [index - 1, index + 1].forEach(function (i) {
+      var src = shotFullSrc(shots[(i + n) % n]);
+      if (!src) return;
+      var pre = new Image();
+      pre.src = src;
+    });
+  }
+
+  function setLightboxImage(shot) {
+    var img = shot.querySelector("img");
+    lightboxImg.src = shotFullSrc(shot);
+    lightboxImg.alt = img ? img.alt : "";
+  }
+
+  function applyLightboxChrome(index) {
+    var shots = galleryShots();
+    var n = shots.length;
+    if (!n) return;
+    lightboxIndex = (index + n) % n;
+    if (lightboxCount) lightboxCount.textContent = (lightboxIndex + 1) + " / " + n;
+    var many = n > 1;
+    var prev = lightbox.querySelector("[data-lightbox-prev]");
+    var next = lightbox.querySelector("[data-lightbox-next]");
+    if (prev) prev.hidden = !many;
+    if (next) next.hidden = !many;
+    preloadLightboxNeighbors(lightboxIndex);
+  }
+
+  function goLightbox(delta) {
+    if (!lightbox || !lightbox.open || !lightboxImg) return;
+    var shots = galleryShots();
+    if (shots.length < 2) return;
+    var nextIndex = (lightboxIndex + delta + shots.length) % shots.length;
+    var shot = shots[nextIndex];
+    applyLightboxChrome(nextIndex);
+    if (reduceMotion) {
+      setLightboxImage(shot);
+      lightboxImg.style.opacity = "1";
+      lightboxImg.style.transform = "none";
+      return;
+    }
+    if (lightboxSwapTimer) {
+      window.clearTimeout(lightboxSwapTimer);
+      lightboxSwapTimer = 0;
+    }
+    var outX = delta > 0 ? "-28px" : "28px";
+    var inX = delta > 0 ? "28px" : "-28px";
+    lightboxImg.style.transform = "translateX(" + outX + ")";
+    lightboxImg.style.opacity = "0";
+    var done = false;
+    function swapIn() {
+      if (done) return;
+      done = true;
+      lightboxImg.removeEventListener("transitionend", onEnd);
+      setLightboxImage(shot);
+      lightboxImg.style.transition = "none";
+      lightboxImg.style.transform = "translateX(" + inX + ")";
+      lightboxImg.offsetHeight;
+      lightboxImg.style.transition = "";
+      lightboxImg.style.transform = "translateX(0)";
+      lightboxImg.style.opacity = "1";
+    }
+    function onEnd(event) {
+      if (event.target !== lightboxImg) return;
+      if (event.propertyName !== "opacity") return;
+      swapIn();
+    }
+    lightboxImg.addEventListener("transitionend", onEnd);
+    lightboxSwapTimer = window.setTimeout(swapIn, 420);
+  }
+
+  function openLightbox(shot) {
+    if (!lightbox || !lightboxImg || !shot) return;
+    var shots = galleryShots();
+    var index = shots.indexOf(shot);
+    if (index < 0) index = 0;
+    lightboxTrigger = shot;
+    applyLightboxChrome(index);
+    lightboxImg.style.transition = "none";
+    lightboxImg.style.transform = "none";
+    lightboxImg.style.opacity = "1";
+    setLightboxImage(shots[lightboxIndex] || shot);
+    lightboxImg.offsetHeight;
+    lightboxImg.style.transition = "";
+    lightbox.showModal();
+  }
 
   document.addEventListener("click", function (event) {
+    if (event.target.closest("[data-lightbox-prev]")) {
+      event.preventDefault();
+      goLightbox(-1);
+      return;
+    }
+    if (event.target.closest("[data-lightbox-next]")) {
+      event.preventDefault();
+      goLightbox(1);
+      return;
+    }
     var shot = event.target.closest("[data-shot]");
     if (shot && lightbox) {
-      var img = shot.querySelector("img");
-      lightboxImg.src = shot.getAttribute("data-full") || img.currentSrc || img.src;
-      lightboxImg.alt = img.alt;
-      lightboxTrigger = shot;
-      lightbox.showModal();
+      openLightbox(shot);
       return;
     }
     if (event.target === lightbox || event.target.closest("[data-close-light]")) {
@@ -370,10 +481,43 @@ function submitLead(payload) {
 
   if (lightbox) {
     lightbox.addEventListener("close", function () {
+      if (lightboxSwapTimer) {
+        window.clearTimeout(lightboxSwapTimer);
+        lightboxSwapTimer = 0;
+      }
+      lightboxImg.style.transition = "none";
+      lightboxImg.style.opacity = "1";
+      lightboxImg.style.transform = "none";
       lightboxImg.removeAttribute("src");
       if (lightboxTrigger) lightboxTrigger.focus();
     });
+    var stage = lightbox.querySelector(".lightbox-stage");
+    var swipeX = 0;
+    if (stage) {
+      stage.addEventListener("touchstart", function (event) {
+        if (event.changedTouches && event.changedTouches[0]) {
+          swipeX = event.changedTouches[0].clientX;
+        }
+      }, { passive: true });
+      stage.addEventListener("touchend", function (event) {
+        if (!event.changedTouches || !event.changedTouches[0]) return;
+        var dx = event.changedTouches[0].clientX - swipeX;
+        if (Math.abs(dx) < 40) return;
+        goLightbox(dx < 0 ? 1 : -1);
+      }, { passive: true });
+    }
   }
+  document.addEventListener("keydown", function (event) {
+    if (!lightbox || !lightbox.open) return;
+    if (event.repeat) return;
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      goLightbox(-1);
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      goLightbox(1);
+    }
+  });
 
   /* Галерея: свёрнутый вид и плавное раскрытие */
   var gallerySection = document.getElementById("gallery");

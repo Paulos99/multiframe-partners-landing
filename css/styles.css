@@ -416,13 +416,21 @@ html.native-smooth { scroll-behavior: smooth; }
   color: var(--muted);
 }
 .stat-num {
-  display: block;
+  display: grid;
+  justify-items: start;
   font-size: clamp(4rem, 10vw, 6rem);
   font-weight: 300;
   letter-spacing: -0.04em;
   line-height: 0.9;
   color: var(--text);
   font-variant-numeric: tabular-nums;
+}
+.stat-num-value,
+.stat-num-sizer { grid-area: 1 / 1; }
+.stat-num-sizer {
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
 }
 .benefit-label {
   display: block;
@@ -820,18 +828,35 @@ html.native-smooth { scroll-behavior: smooth; }
 .form-success p { font-size: 1.7rem; font-weight: 300; letter-spacing: -0.03em; }
 .form-success .btn { margin-top: 20px; min-width: 160px; }
 
-.lightbox-card { position: relative; padding: 12px; background: #111; }
+.lightbox-card { position: relative; padding: 12px 12px 8px; background: #111; }
+.lightbox-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
 .lightbox-card img {
   max-width: min(1100px, calc(100vw - 56px));
-  max-height: calc(100vh - 80px);
+  max-height: calc(100vh - 112px);
   width: auto; height: auto;
   margin: 0 auto;
+  display: block;
+  transition: opacity 0.38s var(--ease), transform 0.38s var(--ease);
 }
-.lightbox .icon-btn {
+.lightbox-close {
   position: absolute;
   top: 18px; right: 18px;
   background: rgba(255, 255, 255, 0.92);
-  z-index: 1;
+  z-index: 2;
+}
+.lightbox-count {
+  margin: 10px 0 2px;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 0.85rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
 }
 
 .files-modal { width: min(760px, calc(100vw - 24px)); }
@@ -956,7 +981,8 @@ html.native-smooth { scroll-behavior: smooth; }
   font-size: 0.95rem;
   letter-spacing: 0;
 }
-.file-viewer-nav {
+.file-viewer-nav,
+.lightbox-nav {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
@@ -964,9 +990,12 @@ html.native-smooth { scroll-behavior: smooth; }
   background: rgba(255, 255, 255, 0.94);
   box-shadow: 0 1px 8px rgba(17, 17, 17, 0.12);
 }
-.file-viewer-nav.is-prev { left: 10px; }
-.file-viewer-nav.is-next { right: 10px; }
-.file-viewer-nav[hidden] { display: none; }
+.file-viewer-nav.is-prev,
+.lightbox-nav.is-prev { left: 10px; }
+.file-viewer-nav.is-next,
+.lightbox-nav.is-next { right: 10px; }
+.file-viewer-nav[hidden],
+.lightbox-nav[hidden] { display: none; }
 .file-viewer-actions { margin-top: 20px; }
 .file-viewer-actions .btn { min-width: 160px; }
 
@@ -1089,6 +1118,7 @@ html.native-smooth { scroll-behavior: smooth; }
   .gallery-fold, .gallery-fade { transition: none; }
   .btn, .resource, .shot img, .text-link svg, .resource-arrow,
   .modal, .lightbox, .modal::backdrop, .lightbox::backdrop { transition: none; }
+  .lightbox-card img { transition: none; }
   .resource:hover, .resource:focus-visible { transform: none; }
   .shot:hover img, .shot:focus-visible img { transform: none; }
 }
@@ -1461,12 +1491,13 @@ html:not(.js) .hero3d-loader { display: none; }
 .js .reveal.is-in { opacity: 1; transform: none; }
 
 /* --- цифры из презентации: крупно, суффикс цветом акцента --- */
-.section.benefits { padding-top: 72px; padding-bottom: 0; background: var(--bg); }
+.section.benefits { padding-top: 72px; padding-bottom: 72px; background: var(--bg); }
 .stat-num {
   font-size: clamp(5.5rem, 15vw, 8rem);
   font-weight: 200;
   letter-spacing: -0.06em;
   line-height: 0.86;
+  font-variant-numeric: tabular-nums;
 }
 .stat-sfx { color: var(--accent); font-weight: 300; letter-spacing: -0.02em; margin-left: 0.03em; }
 .stat-kicker { margin-bottom: 8px; font-weight: 500; letter-spacing: 0.08em; }
@@ -1479,7 +1510,7 @@ html:not(.js) .hero3d-loader { display: none; }
 /* --- свойства: другой тон крема, нумерация --- */
 .section.properties.band {
   background: var(--bg-deep);
-  padding-top: 0;
+  padding-top: 64px;
 }
 .prop-grid { counter-reset: prop; border-top: 0; }
 .prop { counter-increment: prop; border-bottom-color: #d4cdc7; padding: 36px 0; }
@@ -1501,14 +1532,14 @@ html:not(.js) .hero3d-loader { display: none; }
   letter-spacing: -0.04em;
   line-height: 1;
 }
-.section.benefits + .section.properties.band { margin-top: 64px; padding-top: 64px; }
+
 @media (min-width: 760px) {
   .prop, .prop:last-child { padding: 0; }
   .prop + .prop { padding-left: 40px; }
-  .section.benefits + .section.properties.band { margin-top: 96px; padding-top: 80px; }
+  .section.properties.band { padding-top: 80px; }
 }
 @media (min-width: 1040px) {
-  .section.benefits { padding-top: 112px; padding-bottom: 0; }
+  .section.benefits { padding-top: 112px; padding-bottom: 112px; }
   .section.properties.band { padding-bottom: 120px; }
 }
 

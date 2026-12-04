@@ -80,7 +80,7 @@
             <h3>
               <span class="stat" aria-hidden="true">
                 <span class="stat-kicker">До</span>
-                <span class="stat-num" data-count="30" data-suffix="%">30<span class="stat-sfx">%</span></span>
+                <span class="stat-num" data-count="30" data-suffix="%"><span class="stat-num-value">30<span class="stat-sfx">%</span></span><span class="stat-num-sizer" aria-hidden="true">30<span class="stat-sfx">%</span></span></span>
               </span>
               <span class="benefit-label" aria-hidden="true">бонус от стоимости материалов</span>
               <span class="sr-only">До 30% — бонус от стоимости материалов</span>
@@ -91,7 +91,7 @@
             <h3>
               <span class="stat" aria-hidden="true">
                 <span class="stat-kicker stat-kicker--ghost">&nbsp;</span>
-                <span class="stat-num" data-count="100" data-suffix="+">100<span class="stat-sfx">+</span></span>
+                <span class="stat-num" data-count="100" data-suffix="+"><span class="stat-num-value">100<span class="stat-sfx">+</span></span><span class="stat-num-sizer" aria-hidden="true">100<span class="stat-sfx">+</span></span></span>
               </span>
               <span class="benefit-label" aria-hidden="true">материалов, необходимых для работы (чертежи, сертификаты, 3D-модели, калькуляторы)</span>
               <span class="sr-only">100+ материалов, необходимых для работы (чертежи, сертификаты, 3D-модели, калькуляторы)</span>
@@ -101,22 +101,6 @@
           <article class="benefit benefit-note reveal" style="--d: 0.16s">
                         <h3 class="note-accent">Помощь в консультации и реализации&nbsp;проекта</h3>
             <p>Личный специалист по звукоизоляционным системам на проекте</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="section properties band">
-      <div class="container">
-        <div class="prop-grid">
-          <article class="prop reveal" style="--d: 0s">
-                        <p>Подходит в качестве декоративно-отделочного материала при открытом монтаже</p>
-          </article>
-          <article class="prop reveal" style="--d: 0.08s">
-                        <p>Подходит для монтажа на стены и потолки</p>
-          </article>
-          <article class="prop reveal" style="--d: 0.16s">
-                        <p>Минимальная конструкционная толщина системы <strong>от 60 мм</strong></p>
           </article>
         </div>
       </div>
@@ -139,6 +123,22 @@
           <div class="viewer-fallback" aria-hidden="true"><span class="viewer-loader"></span></div>
           <canvas tabindex="0" aria-label="3D-просмотр панелей StP MultiFRAME. Сцену можно повернуть."></canvas>
           <p class="viewer-hint">Потяните мышью, чтобы осмотреть</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section properties band">
+      <div class="container">
+        <div class="prop-grid">
+          <article class="prop reveal" style="--d: 0s">
+                        <p>Подходит в качестве декоративно-отделочного материала при открытом монтаже</p>
+          </article>
+          <article class="prop reveal" style="--d: 0.08s">
+                        <p>Подходит для монтажа на стены и потолки</p>
+          </article>
+          <article class="prop reveal" style="--d: 0.16s">
+                        <p>Минимальная конструкционная толщина системы <strong>от 60 мм</strong></p>
+          </article>
         </div>
       </div>
     </section>
@@ -493,12 +493,21 @@
 
   <dialog class="lightbox" id="lightbox" aria-label="Фото проекта">
     <div class="lightbox-card">
-      <button class="icon-btn" type="button" data-close-light aria-label="Закрыть">
+      <button class="icon-btn lightbox-close" type="button" data-close-light aria-label="Закрыть">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
           <path d="M6 6l12 12M18 6 6 18"></path>
         </svg>
       </button>
-      <img id="lightbox-img" alt="">
+      <div class="lightbox-stage">
+        <button class="icon-btn lightbox-nav is-prev" type="button" data-lightbox-prev aria-label="Предыдущее фото">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+        </button>
+        <img id="lightbox-img" alt="">
+        <button class="icon-btn lightbox-nav is-next" type="button" data-lightbox-next aria-label="Следующее фото">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+        </button>
+      </div>
+      <p class="lightbox-count" id="lightbox-count" aria-live="polite"></p>
     </div>
   </dialog>
 
