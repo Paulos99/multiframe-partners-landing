@@ -876,3 +876,24 @@ function submitLead(payload) {
   window.addEventListener("resize", sync);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(sync);
 })();
+
+
+/* На телефоне якорим середину высокого фона ровно к блоку панели. */
+(function () {
+  var intro = document.querySelector(".intro");
+  var hero = document.querySelector(".hero3d");
+  if (!intro || !hero) return;
+  var mq = window.matchMedia("(max-width: 768px)");
+  function sync() {
+    if (!mq.matches) {
+      intro.style.removeProperty("--hero-above");
+      return;
+    }
+    var y = hero.getBoundingClientRect().top - intro.getBoundingClientRect().top;
+    intro.style.setProperty("--hero-above", y + "px");
+  }
+  sync();
+  window.addEventListener("resize", sync);
+  if (mq.addEventListener) mq.addEventListener("change", sync);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(sync);
+})();

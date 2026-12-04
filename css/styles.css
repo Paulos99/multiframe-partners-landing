@@ -1494,7 +1494,11 @@ html:not(.js) .hero3d-loader { display: none; }
 }
 
 /* Телефон (до 768 px), вариант A: заголовок и подзаголовок, панель, абзац и кнопки.
-   Фон — отдельный вертикальный кадр 3:4 (hero-interior-mv.webp), блок той же пропорции, без обрезки.
+   Фон секции — вертикально расширенный кадр того же фрагмента v8c, что в hero8A
+   (assets/img/hero-interior-mobile-tall.webp). Середина кадра (панель и паркет)
+   совпадает с cover 55% 100% при 390×460; верх — продолжение бордовой стены в темноту,
+   низ — продолжение паркета в темноту. Текст лежит на фото с мягким затемнением.
+   Положение панели как в hero8A: --hx 0.56 / --hf 0.92 / --hs 0.80.
    Десктоп и ноут не затрагиваются. */
 @media (max-width: 768px) {
   .intro-inner {
@@ -1505,6 +1509,8 @@ html:not(.js) .hero3d-loader { display: none; }
       "hero"
       "lead"
       "actions";
+    position: relative;
+    z-index: 1;
   }
   .intro-inner > h1 { grid-area: title; }
   .intro-body { display: contents; }
@@ -1520,21 +1526,57 @@ html:not(.js) .hero3d-loader { display: none; }
   }
   .hero3d {
     grid-area: hero;
-    --hx: 0.51;
-    --hf: 0.86;
-    --hs-base: 0.65;
-    --hs: 0.65;
-    --hero-interior-m: url("../assets/img/hero-interior-mv.webp");
+    --hx: 0.56;
+    --hf: 0.92;
+    --hs-base: 0.80;
+    --hs: 0.80;
     width: calc(100% + 40px);
-    height: auto;
-    aspect-ratio: 3 / 4;
+    height: clamp(400px, 118vw, 540px);
     margin: 18px -20px 8px;
   }
-  .intro { --hero-pos: 50% 50%; }
-  .hero3d::before {
+  /* высокий кадр: ширина 1396, высота 4732, середина (фрагмент hero8A) с y=1496, h=1646.
+     background-size 100% auto даёт середине высоту ≈118vw, как у .hero3d.
+     --hero-above — расстояние от верха .intro до верха панели. */
+  .intro {
+    --hero-tall-w: 1396;
+    --hero-tall-mid: 1496;
+    --intro-pt: 96px;
+    --hero-above: calc(
+      var(--intro-pt)
+      + (1 * 0.92 * clamp(3rem, 12.4vw, 9.25rem))
+      + 10px
+      + (2 * 1.2 * clamp(1.45rem, 2.6vw, 2.35rem))
+      + 18px
+    );
+    position: relative;
+    overflow: hidden;
+    background-color: #0a0605;
+    background-image: url("../assets/img/hero-interior-mobile-tall.webp");
+    background-repeat: no-repeat;
+    background-size: 100% auto;
+    background-position: 50% calc(var(--hero-above) - 100vw * var(--hero-tall-mid) / var(--hero-tall-w));
+  }
+  .intro::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
     background:
-      linear-gradient(180deg, rgba(8, 5, 4, 0.88) 0%, rgba(8, 5, 4, 0.45) 12%, rgba(8, 5, 4, 0.08) 26%, rgba(8, 5, 4, 0) 36%, rgba(8, 5, 4, 0) 68%, rgba(8, 5, 4, 0.2) 80%, rgba(8, 5, 4, 0.72) 92%, rgba(8, 5, 4, 0.94) 100%),
-      var(--hero-interior-m) 50% 50% / 100% 100% no-repeat;
+      linear-gradient(180deg,
+        rgba(8, 5, 4, 0.72) 0,
+        rgba(8, 5, 4, 0.58) 72px,
+        rgba(8, 5, 4, 0.40) calc(var(--hero-above) - 28px),
+        rgba(8, 5, 4, 0.10) var(--hero-above),
+        rgba(8, 5, 4, 0) calc(var(--hero-above) + 48px)),
+      linear-gradient(0deg,
+        rgba(8, 5, 4, 0.82) 0,
+        rgba(8, 5, 4, 0.62) 10%,
+        rgba(8, 5, 4, 0.28) 22%,
+        rgba(8, 5, 4, 0) 36%);
+  }
+  .hero3d::before {
+    background: none;
     -webkit-mask-image: none;
     mask-image: none;
   }
@@ -1542,8 +1584,12 @@ html:not(.js) .hero3d-loader { display: none; }
     grid-area: actions;
     margin-top: 16px;
     padding-top: 16px;
+    border-top-color: transparent;
   }
   .hero3d-loader { top: 48%; }
+}
+@media (min-width: 760px) and (max-width: 768px) {
+  .intro { --intro-pt: 108px; }
 }
 
 /* --- кнопки: заливка выезжает снизу --- */
