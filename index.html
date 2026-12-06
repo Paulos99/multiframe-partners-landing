@@ -8,7 +8,7 @@
   <title>Для дизайнеров — звукоизоляционные системы StP MultiFRAME</title>
   <meta name="description" content="Предназначены для звукоизоляции от внешних и внутренних источников шума, а также для создания акустического комфорта и избавления от эффекта эха в пространстве.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/styles.css?v=hero10">
+  <link rel="stylesheet" href="css/styles.css?v=lobby1">
   <script type="importmap">
   {
     "imports": {
@@ -22,7 +22,7 @@
   <link rel="preload" href="assets/models/wavy.glb" as="fetch" crossorigin>
   <link rel="preload" href="assets/vendor/three/draco/gltf/draco_wasm_wrapper.js" as="fetch" crossorigin>
   <link rel="preload" href="assets/vendor/three/draco/gltf/draco_decoder.wasm" as="fetch" crossorigin>
-  <script type="module" src="js/hero.bundle.js?v=hero10"></script>
+  <script type="module" src="js/hero.bundle.js?v=lobby1"></script>
 </head>
 <body id="top">
   <a class="skip" href="#content">К содержанию</a>
@@ -107,16 +107,22 @@
       </div>
     </section>
 
-    <!-- 3D-просмотр: блок не из презентации. Панели закрывают всю стену или весь потолок. -->
+    <!-- 3D-просмотр: блок не из презентации. Два помещения, панели на стене и на потолке одновременно. -->
     <section class="scene-test dark" id="scene-test" aria-labelledby="scene-title">
       <div class="container scene-top">
         <div class="scene-copy reveal">
           <h2 id="scene-title">3D-просмотр</h2>
-          <p class="scene-lead">Панели StP MultiFRAME на всю стену или весь потолок.</p>
+          <p class="scene-lead">Панели StP MultiFRAME сразу на&nbsp;стене и&nbsp;на&nbsp;потолке. Выберите помещение и&nbsp;поверхность.</p>
         </div>
-        <div class="mode-switch reveal" role="group" aria-label="Куда смонтировать панель">
-          <button class="mode-btn" type="button" data-mode="wall" aria-pressed="true">Стена</button>
-          <button class="mode-btn" type="button" data-mode="ceiling" aria-pressed="false">Потолок</button>
+        <div class="scene-controls reveal">
+          <div class="mode-switch" role="group" aria-label="Помещение">
+            <button class="mode-btn" type="button" data-space="meeting" aria-pressed="true">Переговорная</button>
+            <button class="mode-btn" type="button" data-space="lobby" aria-pressed="false">Лобби</button>
+          </div>
+          <div class="mode-switch" role="group" aria-label="Поверхность">
+            <button class="mode-btn" type="button" data-mode="wall" aria-pressed="true">Стена</button>
+            <button class="mode-btn" type="button" data-mode="ceiling" aria-pressed="false">Потолок</button>
+          </div>
         </div>
       </div>
       <div class="viewer-wrap">
@@ -513,6 +519,6 @@
   </dialog>
 
   <script src="js/smooth.js"></script>
-  <script src="js/main.js?v=hero10"></script>
+  <script src="js/main.js?v=lobby1"></script>
 </body>
 </html>

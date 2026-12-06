@@ -1,8 +1,11 @@
 /* TEST: тестовый 3D-блок. Не часть презентации.
-   Переговорная на Three.js. Панели StP MultiFRAME зашивают целиком одну стену (8×4) или весь потолок (8×7):
-   рельеф в комнату, стык вплотную (шип-паз), единое полотно. Остальные стены и пол — обычная отделка.
+   Два пространства: переговорная (сразу) и лобби отеля (js/lobby.js, грузится при первом выборе).
+   В каждом панели StP MultiFRAME смонтированы и на стене, и на потолке одновременно. Кнопки «Стена / Потолок»
+   подводят камеру к поверхности и заново проигрывают на ней выкладку панелей.
    Одна лёгкая модель на все тайлы: assets/models/panel-lite.glb — 600×800×57 мм, только лицевой рельеф (~8 тыс. треугольников),
-   рельеф развёрнут в +Z, тыльная плоскость на z = 0, нормали с изломом, Draco. Тайлы — один InstancedMesh (один draw call). */
+   рельеф развёрнут в +Z, тыльная плоскость на z = 0, нормали с изломом, Draco. Модель не меняем.
+   Каждая поверхность — один InstancedMesh (один draw call). Дальние большие поверхности (скос в лобби) — плоские тайлы
+   с картой нормалей, которую один раз «запекаем» с той же модели. */
 
 import * as THREE from "three";
 import { OrbitControls } from "../assets/vendor/three/addons/controls/OrbitControls.js";
@@ -11,23 +14,21 @@ import { DRACOLoader } from "../assets/vendor/three/addons/loaders/DRACOLoader.j
 import { RoomEnvironment } from "../assets/vendor/three/addons/environments/RoomEnvironment.js";
 import { mergeGeometries } from "../assets/vendor/three/addons/utils/BufferGeometryUtils.js";
 
-const PANEL_W = 0.6;
-const PANEL_H = 0.8;
-const SEAM = 0; /* шип-паз: панели стыкуются вплотную */
+export const PANEL_W = 0.6;
+export const PANEL_H = 0.8;
 
-/* Комната: x −3…3, z −2.2…4.2, высота 2.8 м. Задняя стена z = −2.2. */
+/* Переговорная: x −2,4…2,4, z −2,2…3,4, высота 2,8 м. Панельная стена z = −2,2. */
 const ROOM = { x0: -2.4, x1: 2.4, z0: -2.2, z1: 3.4, h: 2.8 };
 
-const LAYOUTS = {
-  /* 8 × 0,6 = 4,8 м — вся ширина стены; 4 ряда по 0,8 м от пола, верх уходит за потолок. */
-  wall: { cols: 8, rows: 4, origin: new THREE.Vector3(0, (4 * PANEL_H) / 2, ROOM.z0 + 0.001) },
-  /* 8 × 0,6 = 4,8 м по ширине, 7 × 0,8 = 5,6 м по глубине — весь потолок. */
-  ceiling: { cols: 8, rows: 7, origin: new THREE.Vector3(0, ROOM.h - 0.001, (ROOM.z0 + ROOM.z1) / 2) }
+const AX = {
+  x: new THREE.Vector3(1, 0, 0),
+  y: new THREE.Vector3(0, 1, 0),
+  z: new THREE.Vector3(0, 0, 1),
+  ny: new THREE.Vector3(0, -1, 0)
 };
-const MAX_COUNT = 56;
 
-/* Ракурсы: точка, куда смотрим, направление на камеру, размер кадра, который надо уместить. */
-const VIEWS = {
+/* Ракурсы переговорной: точка, куда смотрим, направление на камеру, размер кадра, который надо уместить. */
+const MEETING_VIEWS = {
   wall: {
     target: new THREE.Vector3(0, 1.15, ROOM.z0 + 0.5),
     dir: new THREE.Vector3(0.2, 0.34, 1).normalize(),
@@ -44,6 +45,47 @@ const VIEWS = {
     fovNarrow: 64
   }
 };
+
+/* Сетка тайлов на поверхности. u — вдоль ширины панели (0,6 м), v — вдоль высоты (0,8 м), n — наружу, в комнату.
+   origin — центр поверхности на тыльной плоскости панелей. Порядок монтажа «змейкой» от первого ряда (v минимальный). */
+export function gridSurface({ cols, rows, origin, u, v, n, tilt = -1, flat = false }) {
+  const quat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(u, v, n));
+  const slots = [];
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const du = (col - (cols - 1) / 2) * PANEL_W;
+      const dv = (row - (rows - 1) / 2) * PANEL_H;
+      slots.push(origin.clone().addScaledVector(u, du).addScaledVector(v, dv));
+    }
+  }
+  const order = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) order.push(r * cols + (r % 2 === 0 ? c : cols - 1 - c));
+  }
+  return { cols, rows, origin, u, v, n, quat, slots, order, tilt, flat };
+}
+
+function meetingSpace(opts) {
+  const group = new THREE.Group();
+  const lights = buildRoom(group, opts);
+  return {
+    id: "meeting",
+    group,
+    lights,
+    bounds: { ...ROOM, minY: 0.5, maxY: ROOM.h - 0.2, margin: 0.25 },
+    views: MEETING_VIEWS,
+    dist: { min: 1.6, max: 6.5, maxNarrow: 7 },
+    background: "#161615",
+    exposure: 1.12,
+    env: 0.22,
+    surfaces: {
+      /* 8 × 0,6 = 4,8 м — вся ширина стены; 4 ряда по 0,8 м от пола, верх уходит за потолок. */
+      wall: gridSurface({ cols: 8, rows: 4, origin: new THREE.Vector3(0, 1.6, ROOM.z0 + 0.001), u: AX.x, v: AX.y, n: AX.z, tilt: -1 }),
+      /* 8 × 0,6 = 4,8 м по ширине, 7 × 0,8 = 5,6 м по глубине — весь потолок. */
+      ceiling: gridSurface({ cols: 8, rows: 7, origin: new THREE.Vector3(0, ROOM.h - 0.001, (ROOM.z0 + ROOM.z1) / 2), u: AX.x, v: AX.z, n: AX.ny, tilt: 1 })
+    }
+  };
+}
 
 export function mountViewer(host) {
   const canvas = host.querySelector("canvas");
@@ -85,7 +127,7 @@ export function mountViewer(host) {
   scene.environmentIntensity = 0.22;
   pmrem.dispose();
 
-  const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 30);
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 40);
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
@@ -98,8 +140,6 @@ export function mountViewer(host) {
   controls.touches.TWO = THREE.TOUCH.DOLLY_ROTATE;
   canvas.style.touchAction = "pan-y";
 
-  const lights = buildRoom(scene, { shadows, mobile });
-
   /* --- Панели --- */
   const panelMat = new THREE.MeshStandardMaterial({
     color: "#3a3c3f",
@@ -107,128 +147,89 @@ export function mountViewer(host) {
     metalness: 0,
     envMapIntensity: 0.55
   });
+  /* Плоский тайл с запечённым рельефом: тот же материал + карта нормалей (появляется после загрузки модели). */
+  const panelFlatMat = panelMat.clone();
   const backing = new THREE.MeshStandardMaterial({ color: "#2a2b2e", roughness: 0.95 });
-  const backingMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), backing);
-  scene.add(backingMesh);
-
-  let meshes = [];
-  let mode = "wall";
-  let order = orderFor("wall");
-  const dummy = new THREE.Object3D();
+  const kit = { panelMat, panelFlatMat, backing, shadows, mobile, reduce, renderer };
 
   /* Время сборки: панели встают по очереди. */
   const EACH = reduce ? 0.001 : 0.6;
   const OUT_EACH = reduce ? 0.001 : 0.3;
-  let STAGGER = 0;
-  let OUT_STAGGER = 0;
-  const HI_COUNT = 0;
-  let hiMesh = null;
-  let loMesh = null;
-  let assign = [];
-
-  /* Ближние к камере тайлы — подробная модель, дальние — облегчённая. */
-  function prepareMode(m) {
-    const n = countFor(m);
-    STAGGER = reduce ? 0 : Math.min(0.085, 2.1 / n);
-    OUT_STAGGER = reduce ? 0 : Math.min(0.03, 0.55 / n);
-    computeView(m, 0);
-    const camPos = desired.pos.clone();
-    const ids = [];
-    for (let i = 0; i < n; i++) ids.push(i);
-    ids.sort((a, b) => slotFor(m, a).pos.distanceToSquared(camPos) - slotFor(m, b).pos.distanceToSquared(camPos));
-    assign = new Array(n);
-    let hi = 0;
-    let lo = 0;
-    ids.forEach((id, rank) => {
-      if (rank < HI_COUNT && hiMesh) assign[id] = { mesh: hiMesh, index: hi++ };
-      else assign[id] = { mesh: loMesh, index: lo++ };
-    });
-    if (hiMesh) hiMesh.count = hi;
-    if (loMesh) loMesh.count = lo;
-  }
-  let phase = "in"; // in | out
-  let clock = reduce ? 99 : 0;
-  let nextMode = null;
-
-  function slotFor(m, index) {
-    const L = LAYOUTS[m];
-    const col = index % L.cols;
-    const row = Math.floor(index / L.cols);
-    const u = (col - (L.cols - 1) / 2) * (PANEL_W + SEAM);
-    const v = (row - (L.rows - 1) / 2) * (PANEL_H + SEAM);
-    if (m === "ceiling") {
-      return { pos: new THREE.Vector3(L.origin.x + u, L.origin.y, L.origin.z + v), normal: new THREE.Vector3(0, -1, 0) };
-    }
-    return { pos: new THREE.Vector3(L.origin.x + u, L.origin.y + v, L.origin.z), normal: new THREE.Vector3(0, 0, 1) };
-  }
-
-  /* Порядок монтажа «змейкой»: на стене снизу вверх, на потолке от дальней стены к зрителю. */
-  function orderFor(m) {
-    const L = LAYOUTS[m];
-    const list = [];
-    for (let r = 0; r < L.rows; r++) {
-      for (let c = 0; c < L.cols; c++) {
-        const col = r % 2 === 0 ? c : L.cols - 1 - c;
-        list.push(r * L.cols + col);
-      }
-    }
-    return list;
-  }
-
-  function countFor(m) {
-    return LAYOUTS[m].cols * LAYOUTS[m].rows;
-  }
-
-  function placeBacking(m) {
-    const L = LAYOUTS[m];
-    const w = L.cols * (PANEL_W + SEAM) - 0.02;
-    const h = L.rows * (PANEL_H + SEAM) - 0.02;
-    backingMesh.scale.set(w, h, 1);
-    if (m === "ceiling") {
-      backingMesh.rotation.set(Math.PI / 2, 0, 0);
-      backingMesh.position.set(L.origin.x, ROOM.h - 0.001, L.origin.z);
-    } else {
-      backingMesh.rotation.set(0, 0, 0);
-      backingMesh.position.set(L.origin.x, L.origin.y, ROOM.z0 + 0.001);
-    }
-  }
-
+  const dummy = new THREE.Object3D();
   const q = new THREE.Quaternion();
-  const qFace = { wall: new THREE.Quaternion(), ceiling: new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)) };
+  const eul = new THREE.Euler();
 
-  function progressOf(k, t) {
-    if (phase === "in") return easeOutCubic(clamp((t - k * STAGGER) / EACH, 0, 1));
-    const n = countFor(mode);
-    const kk = n - 1 - k;
-    return 1 - easeInCubic(clamp((t - kk * OUT_STAGGER) / OUT_EACH, 0, 1));
+  let panelGeo = null;
+  let flatGeo = null;
+  const spaces = {};
+  let space = null;
+  let mode = "wall";
+
+  function attachSurfaces(sp) {
+    sp.runtime = {};
+    for (const key of Object.keys(sp.surfaces)) {
+      const def = sp.surfaces[key];
+      const n = def.slots.length;
+      const mesh = new THREE.InstancedMesh(def.flat ? flatGeo : panelGeo, def.flat ? panelFlatMat : panelMat, n);
+      mesh.frustumCulled = false;
+      mesh.receiveShadow = shadows && !def.flat;
+      sp.group.add(mesh);
+      if (!def.noBacking) {
+        const back = new THREE.Mesh(new THREE.PlaneGeometry(def.cols * PANEL_W - 0.02, def.rows * PANEL_H - 0.02), backing);
+        back.quaternion.copy(def.quat);
+        back.position.copy(def.origin);
+        sp.group.add(back);
+      }
+      const rt = { def, mesh, n, phase: "done", clock: 0, stagger: 0, outStagger: 0, dirty: true };
+      sp.runtime[key] = rt;
+      layoutSurface(rt, 0);
+    }
   }
 
-  function layout(t) {
-    const n = countFor(mode);
+  function progressOf(rt, k) {
+    if (rt.phase === "done") return 1;
+    if (rt.phase === "in") return easeOutCubic(clamp((rt.clock - k * rt.stagger) / EACH, 0, 1));
+    const kk = rt.n - 1 - k;
+    return 1 - easeInCubic(clamp((rt.clock - kk * rt.outStagger) / OUT_EACH, 0, 1));
+  }
+
+  /* Раскладка одной поверхности; возвращает true, когда анимация закончилась. */
+  function layoutSurface(rt, dt) {
+    if (rt.phase === "done" && !rt.dirty) return true;
+    rt.clock += dt;
+    const def = rt.def;
     let done = true;
-    let visibleAll = 0;
-    for (let k = 0; k < n; k++) {
-      const i = order[k];
-      const slot = slotFor(mode, i);
-      const p = progressOf(k, t);
-      if (phase === "in" ? p < 1 : p > 0) done = false;
-      if (p >= 1) visibleAll++;
+    for (let k = 0; k < rt.n; k++) {
+      const i = def.order[k];
+      const p = progressOf(rt, k);
+      if (rt.phase === "in" ? p < 1 : rt.phase === "out" ? p > 0 : false) done = false;
       const lift = 1 - p;
-      dummy.position.copy(slot.pos).addScaledVector(slot.normal, 0.55 * lift);
-      if (mode === "wall") dummy.position.y += 0.12 * lift;
-      else dummy.position.z += 0.18 * lift;
-      dummy.quaternion.copy(qFace[mode]);
-      q.setFromEuler(new THREE.Euler(mode === "wall" ? -0.22 * lift : 0.22 * lift, 0.1 * lift, 0));
+      dummy.position.copy(def.slots[i]).addScaledVector(def.n, 0.55 * lift).addScaledVector(def.v, 0.15 * lift);
+      dummy.quaternion.copy(def.quat);
+      q.setFromEuler(eul.set(def.tilt * 0.22 * lift, 0.1 * lift, 0));
       dummy.quaternion.multiply(q);
-      const s = p <= 0 ? 0.0001 : (0.82 + 0.18 * Math.min(1, p * 1.4)) * 1;
-      dummy.scale.setScalar(s);
+      dummy.scale.setScalar(p <= 0 ? 0.0001 : 0.82 + 0.18 * Math.min(1, p * 1.4));
       dummy.updateMatrix();
-      const slotRef = assign[i];
-      if (slotRef && slotRef.mesh) slotRef.mesh.setMatrixAt(slotRef.index, dummy.matrix);
+      rt.mesh.setMatrixAt(i, dummy.matrix);
     }
-    for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
-    host.dataset.sceneSettled = phase === "in" && done ? "1" : "0";
-    return done;
+    rt.mesh.instanceMatrix.needsUpdate = true;
+    rt.dirty = false;
+    if (done && rt.phase === "out") {
+      rt.phase = "in";
+      rt.clock = 0;
+      return false;
+    }
+    if (done && rt.phase === "in") rt.phase = "done";
+    return rt.phase === "done";
+  }
+
+  /* Заново проиграть выкладку: панели снимаются в обратном порядке и встают снова. */
+  function replay(rt, fromEmpty) {
+    rt.stagger = reduce ? 0 : Math.min(0.085, 2.1 / rt.n);
+    rt.outStagger = reduce ? 0 : Math.min(0.03, 0.55 / rt.n);
+    rt.phase = fromEmpty ? "in" : "out";
+    rt.clock = 0;
+    rt.dirty = true;
   }
 
   /* --- Камера --- */
@@ -238,18 +239,19 @@ export function mountViewer(host) {
   const desired = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: 40 };
 
   function computeView(m, swayAngle) {
-    const v = VIEWS[m];
+    const v = space.views[m];
+    const B = space.bounds;
     const aspect = camera.aspect;
     const isNarrow = aspect < 1.1;
     const fov = isNarrow ? v.fovNarrow : v.fov;
     const t = Math.tan(THREE.MathUtils.degToRad(fov / 2));
     const w = isNarrow ? v.fit.wNarrow : v.fit.w;
     const d = Math.max(v.fit.h / 2 / t, w / 2 / (t * aspect));
-    const dir = v.dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), swayAngle);
+    const dir = v.dir.clone().applyAxisAngle(AX.y, swayAngle);
     const pos = v.target.clone().addScaledVector(dir, d);
-    pos.x = clamp(pos.x, ROOM.x0 + 0.25, ROOM.x1 - 0.25);
-    pos.z = Math.min(pos.z, ROOM.z1 - 0.25);
-    pos.y = clamp(pos.y, 0.45, ROOM.h - 0.3);
+    pos.x = clamp(pos.x, B.x0 + B.margin, B.x1 - B.margin);
+    pos.z = Math.min(pos.z, B.z1 - B.margin);
+    pos.y = clamp(pos.y, B.minY - 0.05, B.maxY - 0.1);
     desired.pos.copy(pos);
     desired.target.copy(v.target);
     desired.fov = fov;
@@ -292,7 +294,7 @@ export function mountViewer(host) {
   let onScreen = true;
   let ready = false;
   let lastTick = performance.now();
-    const lightMix = { value: 0, target: 0 };
+  const lightMix = { value: 0, target: 0 };
 
   function frame(now) {
     if (!running) return;
@@ -301,29 +303,19 @@ export function mountViewer(host) {
     let busy = false;
 
     if (ready) {
-      clock += dt;
-      const done = layout(clock);
-      if (!done) busy = true;
-      if (done && phase === "out" && nextMode) {
-        mode = nextMode;
-        nextMode = null;
-        order = orderFor(mode);
-        placeBacking(mode);
-        prepareMode(mode);
-        host.dataset.sceneMode = mode;
-        phase = "in";
-        clock = 0;
-        lightMix.target = mode === "ceiling" ? 1 : 0;
-        busy = true;
+      let all = true;
+      for (const rt of Object.values(space.runtime)) {
+        if (rt.phase !== "done" || rt.dirty) {
+          if (!layoutSurface(rt, dt)) all = false;
+        }
       }
+      if (!all) busy = true;
+      host.dataset.sceneSettled = all ? "1" : "0";
     }
 
     if (Math.abs(lightMix.value - lightMix.target) > 0.002) {
       lightMix.value += (lightMix.target - lightMix.value) * (1 - Math.exp(-dt * 3));
-      lights.mix(lightMix.value);
-      /* Потолок: скользящий свет даёт зеркальные блики с одной стороны — делаем поверхность матовее. */
-      panelMat.roughness = 0.66 + 0.3 * lightMix.value;
-      panelMat.envMapIntensity = 0.55 - 0.25 * lightMix.value;
+      applyMix(lightMix.value);
       busy = true;
     }
 
@@ -332,12 +324,11 @@ export function mountViewer(host) {
       else spring = false;
     }
 
-    const viewMode = nextMode || mode;
-    if (!userActive) {
+    if (!userActive && space) {
       const swaying = swayOn && sway.t < SWAY_SECONDS;
       if (swaying) sway.t += dt;
       const angle = swayOn ? Math.sin(Math.min(sway.t, SWAY_SECONDS) * 0.32) * 0.07 : 0;
-      computeView(viewMode, angle);
+      computeView(mode, angle);
       const k = 1 - Math.exp(-dt * 2.4);
       const far = camera.position.distanceTo(desired.pos) > 0.002 || controls.target.distanceTo(desired.target) > 0.002;
       if (far || Math.abs(camera.fov - desired.fov) > 0.01) {
@@ -356,6 +347,22 @@ export function mountViewer(host) {
     else running = false;
   }
 
+  /* 0 — стена, 1 — потолок. В переговорной для потолка включается скользящий свет и панели становятся матовее. */
+  function applyMix(v) {
+    if (space.lights && space.lights.mix) space.lights.mix(v);
+    if (space.id === "meeting") {
+      panelMat.roughness = 0.66 + 0.3 * v;
+      panelMat.envMapIntensity = 0.55 - 0.25 * v;
+    } else {
+      panelMat.roughness = 0.62;
+      panelMat.envMapIntensity = 0.45;
+    }
+    panelMat.color.set(space.id === "lobby" ? "#42454a" : "#3a3c3f");
+    panelFlatMat.color.copy(panelMat.color);
+    panelFlatMat.roughness = panelMat.roughness;
+    panelFlatMat.envMapIntensity = panelMat.envMapIntensity;
+  }
+
   function kick() {
     if (!onScreen || running || document.hidden) return;
     running = true;
@@ -370,19 +377,23 @@ export function mountViewer(host) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
-    const limits = camera.aspect < 1.1;
-    controls.minDistance = 1.6;
-    controls.maxDistance = limits ? 7 : 6.5;
+    applyDistances();
     if (ready) {
-      computeView(nextMode || mode, 0);
+      computeView(mode, 0);
       renderer.render(scene, camera);
     }
     kick();
   }
 
+  function applyDistances() {
+    if (!space) return;
+    controls.minDistance = space.dist.min;
+    controls.maxDistance = camera.aspect < 1.1 ? space.dist.maxNarrow : space.dist.max;
+  }
+
   /* Камера не опускается ниже пола и не поднимается выше потолка комнаты. */
-  const MIN_Y = 0.5;
-  const MAX_Y = ROOM.h - 0.2;
+  let MIN_Y = 0.5;
+  let MAX_Y = ROOM.h - 0.2;
   function clampCamera() {
     const y = camera.position.y;
     if (y >= MIN_Y && y <= MAX_Y) return false;
@@ -392,7 +403,7 @@ export function mountViewer(host) {
 
   /* Упор по горизонтали. За пределом ±AZ камера ещё немного едет (до OVER) и подъезжает к стене — как у потолка.
      После отпускания пружина возвращает камеру: угол к упору, расстояние к прежнему. */
-  const AZ = 0.95;
+  let AZ = 0.95;
   const OVER = 0.4;
   const ZOOM_IN = 0.2;
   let baseR = 0;
@@ -457,16 +468,44 @@ export function mountViewer(host) {
 
   function applyLimits() {
     /* Не даём камере выйти из комнаты и уйти за стену. */
-    controls.minPolarAngle = 0.35;
-    controls.maxPolarAngle = 1.62;
+    AZ = space.az || 0.95;
+    MIN_Y = space.bounds.minY;
+    MAX_Y = space.bounds.maxY;
+    controls.minPolarAngle = space.polar ? space.polar.min : 0.35;
+    controls.maxPolarAngle = space.polar ? space.polar.max : 1.62;
     controls.minAzimuthAngle = -(AZ + OVER);
     controls.maxAzimuthAngle = AZ + OVER;
+    applyDistances();
   }
-  applyLimits();
+
+  /* Включить пространство: показать его группу, свет, упоры камеры; камера сразу в ракурс текущей поверхности. */
+  function enterSpace(sp) {
+    for (const other of Object.values(spaces)) other.group.visible = other === sp;
+    space = sp;
+    host.dataset.sceneSpace = sp.id;
+    scene.background = new THREE.Color(sp.background);
+    scene.environmentIntensity = sp.env;
+    renderer.toneMappingExposure = sp.exposure;
+    applyLimits();
+    lightMix.target = lightMix.value = mode === "ceiling" ? 1 : 0;
+    applyMix(lightMix.value);
+    spring = false;
+    overAz = 0;
+    overY = false;
+    inOver = false;
+    baseR = 0;
+    userActive = false;
+    computeView(mode, 0);
+    camera.position.copy(desired.pos);
+    controls.target.copy(desired.target);
+    camera.fov = desired.fov;
+    camera.updateProjectionMatrix();
+    camera.lookAt(controls.target);
+    if (shadows) renderer.shadowMap.needsUpdate = true;
+  }
 
   const ro = new ResizeObserver(resize);
   ro.observe(host);
-  resize();
 
   const io = new IntersectionObserver((entries) => {
     onScreen = entries.some((entry) => entry.isIntersecting);
@@ -480,23 +519,68 @@ export function mountViewer(host) {
   });
 
   const scope = host.closest(".scene-test") || host;
-  scope.querySelectorAll("[data-mode]").forEach((button) => {
+  const modeButtons = scope.querySelectorAll("[data-mode]");
+  const spaceButtons = scope.querySelectorAll("[data-space]");
+
+  /* Кнопка поверхности: камера подлетает к ней, панели на ней заново выкладываются. */
+  modeButtons.forEach((button) => {
     button.addEventListener("click", () => {
+      if (!ready || switching) return;
       const next = button.getAttribute("data-mode");
-      if (next === (nextMode || mode)) return;
-      scope.querySelectorAll("[data-mode]").forEach((el) => {
-        el.setAttribute("aria-pressed", el === button ? "true" : "false");
-      });
+      modeButtons.forEach((el) => el.setAttribute("aria-pressed", el === button ? "true" : "false"));
+      mode = next;
+      host.dataset.sceneMode = mode;
       userActive = false;
+      spring = false;
       window.clearTimeout(idleTimer);
-      if (phase === "in") {
-        /* Разбираем текущую раскладку с того места, где она сейчас. */
-        phase = "out";
-        clock = 0;
-      }
-      nextMode = next;
+      lightMix.target = mode === "ceiling" ? 1 : 0;
+      replay(space.runtime[mode], false);
       host.dataset.sceneSettled = "0";
       kick();
+    });
+  });
+
+  /* Кнопка пространства: затемнение (та же заглушка, что при загрузке), смена сцены, проявление. */
+  let switching = false;
+  const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
+  function loadSpace(id) {
+    if (spaces[id]) return Promise.resolve(spaces[id]);
+    if (id !== "lobby") return Promise.reject(new Error("unknown space " + id));
+    return import("./lobby.js").then((mod) => mod.buildLobby(kit)).then((sp) => {
+      sp.group.visible = false;
+      scene.add(sp.group);
+      attachSurfaces(sp);
+      spaces[id] = sp;
+      return sp;
+    });
+  }
+  spaceButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      const id = button.getAttribute("data-space");
+      if (!ready || switching || (space && space.id === id)) return;
+      switching = true;
+      spaceButtons.forEach((el) => el.setAttribute("aria-pressed", el === button ? "true" : "false"));
+      host.classList.remove("is-ready");
+      host.setAttribute("aria-busy", "true");
+      host.dataset.sceneSettled = "0";
+      Promise.all([loadSpace(id), wait(reduce ? 0 : 520)]).then(([sp]) => {
+        enterSpace(sp);
+        replay(sp.runtime[mode], true);
+        /* Шейдеры нового пространства компилируем, пока заглушка закрывает сцену. */
+        renderer.render(scene, camera);
+        host.classList.add("is-ready");
+        host.removeAttribute("aria-busy");
+        switching = false;
+        kick();
+      }).catch((error) => {
+        console.warn("viewer", error);
+        const back = space ? space.id : "meeting";
+        spaceButtons.forEach((el) => el.setAttribute("aria-pressed", el.getAttribute("data-space") === back ? "true" : "false"));
+        host.classList.add("is-ready");
+        host.removeAttribute("aria-busy");
+        switching = false;
+        kick();
+      });
     });
   });
 
@@ -507,12 +591,11 @@ export function mountViewer(host) {
   const loader = new GLTFLoader();
   loader.setDRACOLoader(draco);
 
-  placeBacking(mode);
-  computeView(mode, 0);
-  camera.position.copy(desired.pos);
-  controls.target.copy(desired.target);
-  camera.fov = desired.fov;
-  camera.updateProjectionMatrix();
+  const meeting = meetingSpace({ shadows, mobile });
+  spaces.meeting = meeting;
+  scene.add(meeting.group);
+  enterSpace(meeting);
+  resize();
 
   const loUrl = new URL("../assets/models/panel-lite.glb", import.meta.url).href;
   const toGeo = (gltf) => {
@@ -522,35 +605,57 @@ export function mountViewer(host) {
     });
     return trimRim(geos.length > 1 ? mergeGeometries(geos, false) : geos[0]);
   };
-  const makeMesh = (geo) => {
-    const mesh = new THREE.InstancedMesh(geo, panelMat, MAX_COUNT);
-    mesh.frustumCulled = false;
-    mesh.receiveShadow = shadows;
-    mesh.count = 0;
-    scene.add(mesh);
-    return mesh;
-  };
-  const jobs = [loader.loadAsync(loUrl)];
-  return Promise.all(jobs).then(([lo, hi]) => {
-    loMesh = makeMesh(toGeo(lo));
-    if (hi) hiMesh = makeMesh(toGeo(hi));
-    meshes = [loMesh, hiMesh].filter(Boolean);
-    prepareMode(mode);
+  return loader.loadAsync(loUrl).then((gltf) => {
+    panelGeo = toGeo(gltf);
     draco.dispose();
+    panelFlatMat.normalMap = bakeNormalMap(renderer, panelGeo, mobile ? 256 : 320);
+    panelFlatMat.normalScale.set(2.4, 2.4);
+    panelFlatMat.needsUpdate = true;
+    flatGeo = new THREE.PlaneGeometry(PANEL_W, PANEL_H);
+    flatGeo.translate(0, 0, 0.004);
+    attachSurfaces(meeting);
+    replay(meeting.runtime.wall, true);
     ready = true;
-    layout(clock);
     if (shadows) renderer.shadowMap.needsUpdate = true;
     host.classList.add("is-ready");
     host.dataset.sceneReady = "1";
     host.dataset.sceneMode = mode;
     renderer.render(scene, camera);
     /* ?perf=1 — выдаёт рендерер для замеров в автотестах. */
-    if (/[?&]perf=1/.test(location.search)) window.__mfp = { renderer, scene, camera, controls };
+    if (/[?&]perf=1/.test(location.search)) window.__mfp = { renderer, scene, camera, controls, spaces };
     kick();
   }).catch((error) => {
     console.warn("viewer", error);
     host.dataset.sceneError = "1";
   });
+}
+
+/* Карта нормалей рельефа панели: модель рисуется ортокамерой спереди материалом нормалей.
+   Для плоских тайлов на дальних поверхностях: рельеф читается в свете, а треугольников — два на тайл. */
+function bakeNormalMap(renderer, geo, px) {
+  const w = px;
+  const h = Math.round((px * PANEL_H) / PANEL_W);
+  const rt = new THREE.WebGLRenderTarget(w, h, {
+    generateMipmaps: true,
+    minFilter: THREE.LinearMipmapLinearFilter,
+    magFilter: THREE.LinearFilter,
+    wrapS: THREE.RepeatWrapping,
+    wrapT: THREE.RepeatWrapping
+  });
+  const sc = new THREE.Scene();
+  sc.background = new THREE.Color(0.5, 0.5, 1);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshNormalMaterial());
+  sc.add(mesh);
+  const cam = new THREE.OrthographicCamera(-PANEL_W / 2, PANEL_W / 2, PANEL_H / 2, -PANEL_H / 2, 0.01, 1);
+  cam.position.set(0, 0, 0.5);
+  cam.lookAt(0, 0, 0);
+  const prev = renderer.getRenderTarget();
+  renderer.setRenderTarget(rt);
+  renderer.render(sc, cam);
+  renderer.setRenderTarget(prev);
+  mesh.material.dispose();
+  rt.texture.anisotropy = 4;
+  return rt.texture;
 }
 
 /* ---------------- Комната ---------------- */
@@ -798,7 +903,6 @@ function buildRoom(scene, { shadows, mobile }) {
       spots.forEach((s) => { s.intensity = (mobile ? 22 : 26) * (1 - 0.4 * v); });
       grazeR.intensity = 1.7 * v;
       grazeL.intensity = 1.7 * v;
-      setBack(v);
     }
   };
 }
@@ -875,7 +979,7 @@ function chairGeometry() {
   return { fabric: mergeGeometries(fabric), metal: mergeGeometries(metal) };
 }
 
-function ensureNonIndexedCompat(g) {
+export function ensureNonIndexedCompat(g) {
   /* mergeGeometries требует одинаковый набор атрибутов и индексацию. */
   const out = g.index ? g.toNonIndexed() : g;
   if (!out.attributes.uv) {
@@ -888,7 +992,7 @@ function ensureNonIndexedCompat(g) {
   return out;
 }
 
-function roundedRect(w, h, r) {
+export function roundedRect(w, h, r) {
   const s = new THREE.Shape();
   const x = -w / 2;
   const y = -h / 2;
@@ -904,7 +1008,7 @@ function roundedRect(w, h, r) {
   return s;
 }
 
-function fixUv(geo, w, d) {
+export function fixUv(geo, w, d) {
   const p = geo.attributes.position;
   const uv = new Float32Array(p.count * 2);
   for (let i = 0; i < p.count; i++) {
@@ -916,7 +1020,7 @@ function fixUv(geo, w, d) {
 
 /* ---------------- Процедурные текстуры (без загрузки файлов) ---------------- */
 
-function rng(seed) {
+export function rng(seed) {
   let s = seed >>> 0;
   return () => {
     s = (s * 1664525 + 1013904223) >>> 0;
@@ -924,7 +1028,7 @@ function rng(seed) {
   };
 }
 
-function noiseTexture(size, base, amp, seed) {
+export function noiseTexture(size, base, amp, seed) {
   const c = document.createElement("canvas");
   c.width = c.height = size;
   const ctx = c.getContext("2d");
@@ -973,7 +1077,7 @@ function concreteTexture(size) {
   return tex;
 }
 
-function woodTexture(size) {
+export function woodTexture(size) {
   const c = document.createElement("canvas");
   c.width = size;
   c.height = size;
@@ -1006,7 +1110,7 @@ function woodTexture(size) {
 }
 
 let contactTex = null;
-function contactTexture() {
+export function contactTexture() {
   if (contactTex) return contactTex;
   const c = document.createElement("canvas");
   c.width = c.height = 128;
@@ -1020,13 +1124,13 @@ function contactTexture() {
   contactTex = new THREE.CanvasTexture(c);
   return contactTex;
 }
-function contactGeo(w, d, x, z, y) {
+export function contactGeo(w, d, x, z, y) {
   const g = new THREE.PlaneGeometry(w, d);
   g.rotateX(-Math.PI / 2);
   g.translate(x, y, z);
   return g;
 }
-function contactMesh(geos) {
+export function contactMesh(geos) {
   const m = new THREE.Mesh(
     mergeGeometries(geos),
     new THREE.MeshBasicMaterial({ map: contactTexture(), transparent: true, depthWrite: false, toneMapped: false })
@@ -1132,7 +1236,7 @@ function trimRim(geo) {
   geo.computeBoundingSphere();
   return geo;
 }
-function clamp(v, a, b) {
+export function clamp(v, a, b) {
   return Math.max(a, Math.min(b, v));
 }
 
