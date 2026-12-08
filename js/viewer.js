@@ -1,7 +1,7 @@
 /* TEST: тестовый 3D-блок. Не часть презентации.
    Три пространства: переговорная (сразу), лобби отеля (js/lobby.js) и спальня (js/bedroom.js) — грузятся при первом выборе.
    В спальне панели спрятаны под отделкой: «Сквозь отделку» или касание стены/потолка делает отделку прозрачной
-   и проигрывает монтаж по инструкции (space.install: шаги с подписями).
+   и показывает собранную конструкцию (панели, направляющие, подвесы, стойки).
    В каждом панели StP MultiFRAME смонтированы и на стене, и на потолке одновременно. Кнопки «Стена / Потолок»
    подводят камеру к поверхности и заново проигрывают на ней выкладку панелей.
    Одна лёгкая модель на все тайлы: assets/models/panel-lite.glb — 600×800×57 мм, только лицевой рельеф (~8 тыс. треугольников),
@@ -314,7 +314,6 @@ export function mountViewer(host) {
           if (!layoutSurface(rt, dt)) all = false;
         }
       }
-      if (space.install && space.install.playing && space.install.tick(dt)) all = false;
       if (!all) busy = true;
       host.dataset.sceneSettled = all ? "1" : "0";
     }
@@ -326,7 +325,7 @@ export function mountViewer(host) {
     }
 
     if (space && space.xray && Math.abs(xray.value - xray.target) > 0.001) {
-      const step = dt / (reduce ? 0.001 : 0.6);
+      const step = dt / (reduce ? 0.001 : 0.5);
       xray.value = xray.target > xray.value ? Math.min(xray.target, xray.value + step) : Math.max(xray.target, xray.value - step);
       applyXray();
       busy = true;
@@ -390,11 +389,6 @@ export function mountViewer(host) {
   }
   /* Выкладка на обеих поверхностях: сначала та, на которую смотрим, потом вторая. */
   function replayXray(fromEmpty) {
-    if (space.install) {
-      space.install.start(mode);
-      host.dataset.sceneSettled = "0";
-      return;
-    }
     const first = space.runtime[mode];
     const second = space.runtime[mode === "wall" ? "ceiling" : "wall"];
     const lead = fromEmpty ? 0.45 : 0;
@@ -406,7 +400,7 @@ export function mountViewer(host) {
     if (!space || !space.xray || !ready) return;
     xray.target = on ? 1 : 0;
     host.dataset.sceneXray = on ? "1" : "0";
-    if (on) replayXray(true);
+    if (on && !space.install) replayXray(true);
     syncXrayUi();
     kick();
   }
@@ -415,8 +409,6 @@ export function mountViewer(host) {
     if (xrayGroup) xrayGroup.hidden = !has;
     const on = has && xray.target > 0;
     if (xrayBtn) xrayBtn.setAttribute("aria-pressed", on ? "true" : "false");
-    if (replayBtn) replayBtn.hidden = !on;
-    if (caption) caption.hidden = !(on && space.install && caption.textContent);
     if (hint) {
       const touch = window.matchMedia("(hover: none)").matches;
       hint.textContent = !has ? hintIdle()
@@ -559,15 +551,6 @@ export function mountViewer(host) {
     userActive = false;
     xray.value = xray.target = 0;
     host.dataset.sceneXray = "0";
-    if (sp.install) {
-      sp.install.onCaption = (text) => {
-        if (caption) {
-          caption.textContent = text;
-          caption.hidden = !(text && xray.target > 0);
-        }
-        host.dataset.sceneStep = text;
-      };
-    }
     applyXray();
     syncXrayUi();
     computeView(mode, 0);
@@ -598,14 +581,7 @@ export function mountViewer(host) {
   const spaceButtons = scope.querySelectorAll("[data-space]");
   const xrayGroup = scope.querySelector("[data-xray-group]");
   const xrayBtn = scope.querySelector("[data-xray]");
-  const replayBtn = scope.querySelector("[data-replay]");
-  const caption = host.querySelector("[data-caption]");
   if (xrayBtn) xrayBtn.addEventListener("click", () => setXray(xray.target === 0));
-  if (replayBtn) replayBtn.addEventListener("click", () => {
-    if (!ready || !space || !space.xray || xray.target === 0) return;
-    replayXray(false);
-    kick();
-  });
   /* Касание стены или потолка (без перетаскивания) переключает режим. */
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
@@ -641,9 +617,7 @@ export function mountViewer(host) {
       window.clearTimeout(idleTimer);
       lightMix.target = mode === "ceiling" ? 1 : 0;
       /* В спальне под отделкой панелей не видно — выкладку показываем только в режиме «Без отделки». */
-      if (space.install) {
-        if (xray.target > 0) replayXray(true);
-      } else if (!space.xray || xray.target > 0) replay(space.runtime[mode], false);
+      if (!space.install && (!space.xray || xray.target > 0)) replay(space.runtime[mode], false);
       host.dataset.sceneSettled = "0";
       kick();
     });
@@ -656,7 +630,7 @@ export function mountViewer(host) {
     if (spaces[id]) return Promise.resolve(spaces[id]);
     const builders = {
       lobby: () => import("./lobby.js").then((mod) => mod.buildLobby(kit)),
-      bedroom: () => import("./bedroom.js?v=install1208").then((mod) => mod.buildBedroom(kit))
+      bedroom: () => import("./bedroom.js?v=simple1208").then((mod) => mod.buildBedroom(kit))
     };
     if (!builders[id]) return Promise.reject(new Error("unknown space " + id));
     return builders[id]().then((sp) => {

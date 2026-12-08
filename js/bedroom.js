@@ -323,7 +323,7 @@ export async function buildBedroom(kit) {
   });
 
   /* --- Монтаж по инструкции: стена (каркасная система) и потолок (бескаркасная) --- */
-  const install = buildInstall(kit, group, { filmMat });
+  const install = buildInstall(kit, group);
 
   return {
     id: "bedroom",
@@ -364,8 +364,7 @@ export async function buildBedroom(kit) {
         spots.visible = art.visible = frame.visible = e < 0.99;
         drywall.visible = e < 0.999;
         install.group.visible = e > 0.002;
-        install.xray = e;
-        filmMat.opacity = 1 - e + e * install.film;
+        filmMat.opacity = 1 - e;
         filmMat.depthWrite = e < 0.02;
         film.visible = filmMat.opacity > 0.004;
         xlight.intensity = 1.3 * e;
@@ -576,33 +575,12 @@ function artTexture() {
   return canvasTex(c, false);
 }
 
-/* ---------------- Монтаж ---------------- */
-/* Шаги стены (стр. 4 инструкции) и потолка (стр. 2). Состояние — чистая функция времени: seek(t) рисует любой момент. */
-const WALL_STEPS = [
-  { t0: 0, t1: 3.0, text: "1. Панели на стену" },
-  { t0: 3.2, t1: 4.3, text: "2. Направляющий профиль" },
-  { t0: 4.5, t1: 5.6, text: "3. Разметка стоек" },
-  { t0: 5.8, t1: 6.9, text: "4. Отверстия под подвесы" },
-  { t0: 7.1, t1: 9.6, text: "5. Подвесы и стойки" },
-  { t0: 9.8, t1: 11.6, text: "6. Гипсокартон" }
-];
-const WALL_END = 11.8;
-const CEIL_STEPS = [
-  { t0: 0, t1: 3.4, text: "Панели на потолок" },
-  { t0: 3.6, t1: 4.6, text: "Натяжное полотно" }
-];
-const CEIL_END = 4.8;
+/* Скрытая конструкция спальни в собранном виде: стена за изголовьем (панели сплошным полотном + направляющие ПП
+   по периметру + подвесы + стойки ПС 60×27) и потолок (панели прямо на плиту, без зазоров).
+   Видна только в режиме «Сквозь отделку»: гипсокартон и натяжное полотно просто плавно исчезают. */
 const STUDS = [-1.5, -0.9, -0.3, 0.3, 0.9, 1.5];
 
-function clamp01(v) {
-  return v < 0 ? 0 : v > 1 ? 1 : v;
-}
-function ease(v) {
-  const t = clamp01(v);
-  return 1 - Math.pow(1 - t, 3);
-}
-
-function buildInstall(kit, parent, { filmMat }) {
+function buildInstall(kit, parent) {
   const group = new THREE.Group();
   group.visible = false;
   parent.add(group);
@@ -631,8 +609,6 @@ function buildInstall(kit, parent, { filmMat }) {
   const dummy = new THREE.Object3D();
   const qWall = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1)));
   const qCeil = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, -1, 0)));
-  const qTilt = new THREE.Quaternion();
-  const eul = new THREE.Euler();
 
   /* Раскладка: ряды от пола (стена) и от стены за изголовьем (потолок), полные панели, последние в ряду — подрезка. */
   const wallSlots = [];
@@ -648,38 +624,13 @@ function buildInstall(kit, parent, { filmMat }) {
   wallPanels.frustumCulled = ceilPanels.frustumCulled = false;
   group.add(wallPanels, ceilPanels);
 
-  /* Тарельчатые дюбели: на стене 3 на панель, на потолке 2 на одной линии. Только те, что попадают на стену. */
-  const inside = (x, y, z) => x < R.x1 - 0.05 && y < R.slab - 0.04 && z < R.z1 - 0.05;
-  const wallDowels = [];
-  wallSlots.forEach((s, k) => [[-0.24, 0.13], [0.24, 0.13], [0, -0.14]].forEach(([dx, dy]) => {
-    if (inside(s.x + dx, s.y + dy, R.z0)) wallDowels.push({ k, p: new THREE.Vector3(s.x + dx, s.y + dy, BACK_Z + PANEL_T + 0.001) });
-  }));
-  const ceilDowels = [];
-  ceilSlots.forEach((s, k) => [[-0.22, 0.1], [0.22, 0.1]].forEach(([dx, dz]) => {
-    if (inside(s.x + dx, 0, s.z + dz)) ceilDowels.push({ k, p: new THREE.Vector3(s.x + dx, R.slab - PANEL_T - 0.001, s.z + dz) });
-  }));
-  const dowelMat = new THREE.MeshStandardMaterial({ color: "#e9e7e2", roughness: 0.6 });
-  const dGeoW = new THREE.CylinderGeometry(0.03, 0.03, 0.006, 20);
-  dGeoW.rotateX(Math.PI / 2);
-  const dGeoC = new THREE.CylinderGeometry(0.03, 0.03, 0.006, 20);
-  const wallDowelMesh = new THREE.InstancedMesh(dGeoW, dowelMat, wallDowels.length);
-  const ceilDowelMesh = new THREE.InstancedMesh(dGeoC, dowelMat, ceilDowels.length);
-  wallDowelMesh.frustumCulled = ceilDowelMesh.frustumCulled = false;
-  group.add(wallDowelMesh, ceilDowelMesh);
-
-  /* Точки подвесов: на линиях стоек, по высоте шаг ≤ 500 мм; если попадают на дюбель — смещаем. */
+  /* Точки подвесов: на линиях стоек, по высоте шаг ≤ 500 мм. */
   const hangers = [];
-  STUDS.forEach((x) => [0.3, 0.75, 1.2, 1.65, 2.1, 2.5].forEach((y0) => {
-    let y = y0;
-    for (const dy of [0, 0.09, -0.09, 0.16, -0.16]) {
-      y = y0 + dy;
-      if (!wallDowels.some((d) => Math.abs(d.p.x - x) < 0.09 && Math.abs(d.p.y - y) < 0.12)) break;
-    }
-    hangers.push(new THREE.Vector3(x, y, 0));
-  }));
+  STUDS.forEach((x) => [0.3, 0.75, 1.2, 1.65, 2.1, 2.5].forEach((y) => hangers.push(new THREE.Vector3(x, y, 0))));
 
   const metal = new THREE.MeshStandardMaterial({ color: "#c3c8cd", roughness: 0.38, metalness: 0.7, envMapIntensity: 1 });
   const front = BACK_Z + PANEL_T;
+
   /* Направляющий профиль ПП 27×28 по периметру. */
   const guides = [
     [R.x1 - R.x0, 0.027, 0.028, 0, 0.0135],
@@ -692,22 +643,6 @@ function buildInstall(kit, parent, { filmMat }) {
     group.add(m);
     return m;
   });
-  /* Разметка: лазерные линии стоек и крестики точек подвесов. */
-  const laser = new THREE.MeshBasicMaterial({ color: "#ff4a3d", toneMapped: false, transparent: true, opacity: 0.9 });
-  const lineH = R.slab - 0.06;
-  const lines = STUDS.map((x) => {
-    const g = new THREE.BoxGeometry(0.004, lineH, 0.001);
-    g.translate(0, -lineH / 2, 0);
-    const m = new THREE.Mesh(g, laser);
-    m.position.set(x, R.slab - 0.03, front + 0.004);
-    group.add(m);
-    return m;
-  });
-  const crossGeo = mergeGeometries([new THREE.BoxGeometry(0.07, 0.005, 0.001), new THREE.BoxGeometry(0.005, 0.07, 0.001)]);
-  const crosses = new THREE.InstancedMesh(crossGeo, laser, hangers.length);
-  /* Отверстия Ø100 в панелях под подвесы. */
-  const holeGeo = new THREE.CircleGeometry(0.05, 28);
-  const holes = new THREE.InstancedMesh(holeGeo, new THREE.MeshStandardMaterial({ color: "#26241f", roughness: 1 }), hangers.length);
   /* Прямой подвес: площадка в отверстии и две «лапки» по бокам стойки. */
   const hgParts = [new THREE.BoxGeometry(0.056, 0.13, 0.002)];
   hgParts[0].translate(0, 0, 0.0025);
@@ -717,7 +652,7 @@ function buildInstall(kit, parent, { filmMat }) {
     hgParts.push(a);
   });
   const hangerMesh = new THREE.InstancedMesh(mergeGeometries(hgParts), metal, hangers.length);
-  [crosses, holes, hangerMesh].forEach((m) => {
+  [hangerMesh].forEach((m) => {
     m.frustumCulled = false;
     group.add(m);
   });
@@ -729,189 +664,22 @@ function buildInstall(kit, parent, { filmMat }) {
     group.add(m);
     return m;
   });
-  /* Гипсокартон 1200 мм, стыки на стойках, саморезы по стойкам. */
-  const gypsum = new THREE.MeshStandardMaterial({ color: "#dcd9d2", roughness: 0.92, envMapIntensity: 0.3 });
-  const sheetZ = R.z0 - 0.0015 - 0.00575;
-  const edges = [R.x0, -0.9, 0.3, 1.5, R.x1];
-  const sheets = [];
-  for (let i = 0; i < edges.length - 1; i++) {
-    const w = edges[i + 1] - edges[i] - 0.003;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, R.slab - 0.01, 0.0115), gypsum);
-    m.position.set((edges[i] + edges[i + 1]) / 2, R.slab / 2, sheetZ);
-    m.userData.x = m.position.x;
-    group.add(m);
-    sheets.push(m);
-  }
-  const screwPts = [];
-  [R.x0 + 0.03, ...STUDS, R.x1 - 0.03].forEach((x) => {
-    for (let y = 0.15; y < R.slab - 0.05; y += 0.3) screwPts.push([x, y]);
-  });
-  const screwGeo = new THREE.CircleGeometry(0.004, 10);
-  const screws = new THREE.InstancedMesh(screwGeo, new THREE.MeshBasicMaterial({ color: "#9a968e" }), screwPts.length);
-  screws.frustumCulled = false;
-  group.add(screws);
-
-  /* --- Состояние по времени --- */
-  const set = (mesh, i, pos, quat, sx, sy, sz) => {
+  /* Всё в собранном виде, без анимации. */
+  [wallPanels, ceilPanels].forEach((mesh) => { mesh.frustumCulled = false; });
+  const qId = new THREE.Quaternion();
+  const set = (mesh, i, pos, quat, scale) => {
     dummy.position.copy(pos);
     dummy.quaternion.copy(quat);
-    dummy.scale.set(sx, sy, sz);
+    dummy.scale.set(scale.x, scale.y, scale.z);
     dummy.updateMatrix();
     mesh.setMatrixAt(i, dummy.matrix);
   };
-  const tmp = new THREE.Vector3();
-  const hide = 0.00001;
-  /* Панели: летят из комнаты по нормали и встают на место по очереди. */
-  function layPanels(mesh, slots, q, n, scale, t, span, tilt) {
-    const each = 0.6;
-    const stagger = (span - each) / Math.max(1, slots.length - 1);
-    const prog = [];
-    slots.forEach((s, k) => {
-      const p = ease((t - k * stagger) / each);
-      prog.push(p);
-      const lift = 1 - p;
-      tmp.copy(s).addScaledVector(n, 0.5 * lift);
-      qTilt.copy(q).multiply(new THREE.Quaternion().setFromEuler(eul.set(tilt * 0.25 * lift, 0, 0)));
-      const k2 = p <= 0 ? hide : 0.85 + 0.15 * p;
-      set(mesh, k, tmp, qTilt, scale.x * k2, scale.y * k2, scale.z * k2);
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    return { prog, stagger, each };
-  }
-  const nWall = new THREE.Vector3(0, 0, 1);
-  const nCeil = new THREE.Vector3(0, -1, 0);
-  const qId = new THREE.Quaternion();
-  const qFaceZ = new THREE.Quaternion();
-  function dowels(mesh, list, t, lay) {
-    list.forEach((d, i) => {
-      const p = ease((t - (d.k * lay.stagger + lay.each)) / 0.2);
-      set(mesh, i, d.p, qId, p || hide, p || hide, p || hide);
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-  }
-  const sub = (t, st) => clamp01((t - st.t0) / (st.t1 - st.t0));
-  const pop = (t, st, i, n) => ease((sub(t, st) * (n + 3) - i) / 3);
+  wallSlots.forEach((sl, k) => set(wallPanels, k, sl, qWall, gs));
+  ceilSlots.forEach((sl, k) => set(ceilPanels, k, sl, qCeil, gsC));
+  hangers.forEach((h, i) => set(hangerMesh, i, new THREE.Vector3(h.x, h.y, front + 0.0005), qId, new THREE.Vector3(1, 1, 1)));
 
-  function applyWall(t) {
-    const S = WALL_STEPS;
-    const lay = layPanels(wallPanels, wallSlots, qWall, nWall, gs, t, S[0].t1 - S[0].t0, -1);
-    dowels(wallDowelMesh, wallDowels, t, lay);
-    const g2 = sub(t, S[1]);
-    guides.forEach((m, i) => {
-      const p = ease(g2 * 1.6 - i * 0.2);
-      m.visible = p > 0;
-      if (i < 2) m.scale.set(p || hide, 1, 1);
-      else m.scale.set(1, p || hide, 1);
-    });
-    const g3 = sub(t, S[2]);
-    lines.forEach((m, i) => {
-      const p = ease(g3 * 1.5 - i * 0.08);
-      m.visible = p > 0 && t < S[5].t1;
-      m.scale.y = p || hide;
-    });
-    laser.opacity = 0.9 * (1 - clamp01((t - S[4].t1) / 0.6));
-    hangers.forEach((h, i) => {
-      const pc = pop(t, S[2], i, hangers.length);
-      tmp.set(h.x, h.y, front + 0.0042);
-      set(crosses, i, tmp, qId, pc || hide, pc || hide, 1);
-      const ph = pop(t, S[3], i, hangers.length);
-      tmp.set(h.x, h.y, front + 0.0016);
-      set(holes, i, tmp, qId, ph || hide, ph || hide, 1);
-      const pg = ease((sub(t, S[4]) * 2.2 * (hangers.length + 3) - i) / 3);
-      tmp.set(h.x, h.y, front + 0.0005 + 0.25 * (1 - pg));
-      set(hangerMesh, i, tmp, qId, pg ? 1 : hide, pg ? 1 : hide, pg ? 1 : hide);
-    });
-    crosses.visible = t < S[5].t1;
-    crosses.instanceMatrix.needsUpdate = holes.instanceMatrix.needsUpdate = hangerMesh.instanceMatrix.needsUpdate = true;
-    const g5 = clamp01((sub(t, S[4]) - 0.45) / 0.55);
-    studs.forEach((m, i) => {
-      const p = ease(g5 * 1.6 - i * 0.1);
-      m.visible = p > 0;
-      m.position.z = front + STUD_T / 2 + 0.6 * (1 - p);
-    });
-    const g6 = sub(t, S[5]);
-    sheets.forEach((m, i) => {
-      const p = ease(g6 * 1.7 - i * 0.2);
-      m.visible = p > 0;
-      m.position.z = sheetZ + 0.7 * (1 - p);
-    });
-    const ps = clamp01((g6 - 0.7) / 0.3);
-    screwPts.forEach(([x, y], i) => {
-      tmp.set(x, y, R.z0 - 0.0015 + 0.0004);
-      const v = ps * screwPts.length > i ? 1 : hide;
-      set(screws, i, tmp, qId, v, v, 1);
-    });
-    screws.instanceMatrix.needsUpdate = true;
-  }
-  void qFaceZ;
-  function applyCeil(t) {
-    const S = CEIL_STEPS;
-    const lay = layPanels(ceilPanels, ceilSlots, qCeil, nCeil, gsC, t, S[0].t1 - S[0].t0, 1);
-    dowels(ceilDowelMesh, ceilDowels, t, lay);
-    api.film = 0.55 * ease(sub(t, S[1]));
-  }
-  function captionAt(steps, t) {
-    let text = "";
-    steps.forEach((st) => {
-      if (t >= st.t0 - 0.05) text = st.text;
-    });
-    return text;
-  }
-
-  const api = {
+  return {
     group,
-    targets: [...sheets],
-    film: 0,
-    xray: 0,
-    mode: "wall",
-    t: 0,
-    playing: false,
-    caption: "",
-    onCaption: null,
-    start(mode) {
-      api.mode = mode;
-      api.t = kit.reduce ? (mode === "wall" ? WALL_END : CEIL_END) : 0;
-      api.playing = true;
-      /* Вторая поверхность — сразу в готовом виде; полотно в режиме стены не мешает. */
-      if (mode === "wall") {
-        applyCeil(CEIL_STEPS[0].t1 + 0.2);
-        api.film = 0;
-      } else applyWall(WALL_END);
-      api.apply();
-    },
-    apply() {
-      if (api.mode === "wall") applyWall(api.t);
-      else applyCeil(api.t);
-      const text = captionAt(api.mode === "wall" ? WALL_STEPS : CEIL_STEPS, api.t);
-      filmMat.opacity = 1 - api.xray + api.xray * api.film;
-      if (text !== api.caption) {
-        api.caption = text;
-        if (api.onCaption) api.onCaption(text);
-      }
-    },
-    tick(dt) {
-      if (!api.playing) return false;
-      api.t += dt;
-      const end = api.mode === "wall" ? WALL_END : CEIL_END;
-      if (api.t >= end) {
-        api.t = end;
-        api.playing = false;
-      }
-      api.apply();
-      return true;
-    },
-    /* Для автотестов и скриншотов: показать момент t без анимации. */
-    seek(mode, t) {
-      api.start(mode);
-      api.playing = false;
-      api.t = t;
-      api.apply();
-    },
-    stepEnd(mode, i) {
-      return (mode === "wall" ? WALL_STEPS : CEIL_STEPS)[i].t1;
-    }
+    targets: [wallPanels, ceilPanels, ...guides, hangerMesh, ...studs]
   };
-  api.start("wall");
-  api.playing = false;
-  return api;
 }
