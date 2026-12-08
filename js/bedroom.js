@@ -129,14 +129,23 @@ export async function buildBedroom(kit) {
   put("sky", sky);
   /* Шторы: волна по ширине, висят от полотна до пола. */
   [[WIN.z0 - 0.24, 0.46], [WIN.z1 + 0.24, 0.46]].forEach(([zc, cw], k) => {
-    const g = new THREE.PlaneGeometry(cw, R.film - 0.04, 28, 1);
+    const g = new THREE.PlaneGeometry(cw, R.film - 0.04, 44, 8);
     const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin((p.getX(i) / cw) * Math.PI * 7 + k) * 0.028);
+    for (let i = 0; i < p.count; i++) {
+      const u = p.getX(i) / cw;
+      const t = p.getY(i) / (R.film - 0.04) + 0.5;
+      /* Складки: основная волна и слабая вторая, внизу чуть шире, чем у карниза. */
+      p.setZ(i, (Math.sin(u * Math.PI * 8 + k) * 0.032 + Math.sin(u * Math.PI * 19 + k * 2) * 0.006) * (0.75 + 0.25 * (1 - t)));
+      p.setX(i, p.getX(i) * (0.94 + 0.06 * (1 - t)));
+    }
     g.computeVertexNormals();
     g.rotateY(-Math.PI / 2);
     g.translate(R.x1 - 0.09, (R.film - 0.04) / 2 + 0.015, zc);
     put("curtain", g);
   });
+
+  /* Карниз над окном. */
+  box("black", 0.03, 0.03, WIN.z1 - WIN.z0 + 1.1, R.x1 - 0.1, R.film - 0.03, fz);
 
   /* Перекрытие и несущая стена за каркасом. */
   const slab = new THREE.PlaneGeometry(W, D);
@@ -316,7 +325,9 @@ export async function buildBedroom(kit) {
   const graze = new THREE.DirectionalLight("#fff0e0", 0);
   graze.position.set(-1.2, 0.3, 3.2);
   graze.target.position.set(0.6, R.slab, -1.2);
-  group.add(day, day.target, fill, fill.target, graze, graze.target);
+  const under = new THREE.PointLight("#ffe4c4", 0, 6, 1.2);
+  under.position.set(0, 1.5, 0.6);
+  group.add(day, day.target, fill, fill.target, graze, graze.target, under);
   lampGlows.forEach((x) => {
     const l = new THREE.PointLight("#ffc98a", 2.2, 3.4, 2);
     l.position.set(x, STAND.h + 0.32, STAND.z - 0.03);
@@ -326,10 +337,19 @@ export async function buildBedroom(kit) {
   /* --- Поверхности с панелями --- */
   const surfaces = {
     /* 7 ячеек × 0,6 м на всю ширину, 3 ряда по 0,8 м. Панель чуть меньше ячейки — между ними профиль. */
-    wall: Object.assign(gridSurface({ cols: 7, rows: 3, origin: new THREE.Vector3(0, 1.2, BACK_Z + 0.002), u: new THREE.Vector3(1, 0, 0), v: new THREE.Vector3(0, 1, 0), n: new THREE.Vector3(0, 0, 1), tilt: -1 }), { fit: 0.905, noBacking: true }),
+    wall: Object.assign(gridSurface({ cols: 7, rows: 4, origin: new THREE.Vector3(0, 1.6, BACK_Z + 0.002), u: new THREE.Vector3(1, 0, 0), v: new THREE.Vector3(0, 1, 0), n: new THREE.Vector3(0, 0, 1), tilt: -1 }), { fit: 0.905, noBacking: true }),
     /* 7 × 0,6 = 4,2 м по ширине, 6 × 0,8 = 4,8 м по глубине — весь потолок над полотном. */
     ceiling: Object.assign(gridSurface({ cols: 7, rows: 6, origin: new THREE.Vector3(0, R.slab - 0.002, (R.z0 + R.z1) / 2), u: new THREE.Vector3(1, 0, 0), v: new THREE.Vector3(0, 0, 1), n: new THREE.Vector3(0, -1, 0), tilt: 1, flat: mobile }), { fit: 0.985, noBacking: true })
   };
+
+  /* Четвёртый ряд стены — доборный: от перемычки 2,4 м до плиты, 0,3 м высотой (панель режется по высоте). */
+  const wallDef = surfaces.wall;
+  wallDef.sy = new Float32Array(wallDef.slots.length).fill(1);
+  for (let c = 0; c < wallDef.cols; c++) {
+    const i = 3 * wallDef.cols + c;
+    wallDef.slots[i].y = 2.55;
+    wallDef.sy[i] = 0.3 / 0.8;
+  }
 
   return {
     id: "bedroom",
@@ -372,7 +392,8 @@ export async function buildBedroom(kit) {
     },
     lights: {
       mix(v) {
-        graze.intensity = 2.6 * v;
+        graze.intensity = 3.4 * v;
+        under.intensity = 1.1 * v;
         day.intensity = 1.7 - 0.4 * v;
       }
     }

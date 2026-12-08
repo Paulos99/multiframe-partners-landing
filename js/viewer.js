@@ -209,7 +209,8 @@ export function mountViewer(host) {
       dummy.quaternion.copy(def.quat);
       q.setFromEuler(eul.set(def.tilt * 0.22 * lift, 0.1 * lift, 0));
       dummy.quaternion.multiply(q);
-      dummy.scale.setScalar((p <= 0 ? 0.0001 : 0.82 + 0.18 * Math.min(1, p * 1.4)) * (def.fit || 1));
+      const sc = (p <= 0 ? 0.0001 : 0.82 + 0.18 * Math.min(1, p * 1.4)) * (def.fit || 1);
+      dummy.scale.set(sc, sc * (def.sy ? def.sy[i] : 1), sc);
       dummy.updateMatrix();
       rt.mesh.setMatrixAt(i, dummy.matrix);
     }
@@ -365,7 +366,7 @@ export function mountViewer(host) {
       panelMat.roughness = 0.62;
       panelMat.envMapIntensity = 0.45;
     }
-    panelMat.color.set(space.id === "lobby" ? "#42454a" : space.id === "bedroom" ? "#4a4d51" : "#3a3c3f");
+    panelMat.color.set(space.id === "lobby" ? "#42454a" : space.id === "bedroom" ? "#555960" : "#3a3c3f");
     panelFlatMat.color.copy(panelMat.color);
     panelFlatMat.roughness = panelMat.roughness;
     panelFlatMat.envMapIntensity = panelMat.envMapIntensity;
@@ -400,12 +401,12 @@ export function mountViewer(host) {
     if (xrayGroup) xrayGroup.hidden = !has;
     const on = has && xray.target > 0;
     if (xrayBtn) xrayBtn.setAttribute("aria-pressed", on ? "true" : "false");
-    if (replayBtn) replayBtn.disabled = !on;
+    if (replayBtn) replayBtn.hidden = !on;
     if (hint) {
       const touch = window.matchMedia("(hover: none)").matches;
       hint.textContent = !has ? hintIdle()
-        : on ? (touch ? "Коснитесь ещё раз, чтобы вернуть отделку" : "Нажмите ещё раз, чтобы вернуть отделку")
-        : (touch ? "Коснитесь стены или потолка, чтобы увидеть панели" : "Нажмите на стену или потолок, чтобы увидеть панели");
+        : on ? (touch ? "Коснитесь ещё раз — вернуть отделку" : "Нажмите ещё раз — вернуть отделку")
+        : (touch ? "Коснитесь стены или потолка" : "Нажмите на стену или потолок");
     }
   }
 
@@ -594,8 +595,9 @@ export function mountViewer(host) {
     const rect = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const hit = ray.intersectObjects(space.group.children, false)[0];
-    if (hit && space.xrayTargets.includes(hit.object)) setXray(xray.target === 0);
+    /* Невидимые объекты луч тоже ловит, поэтому берём только видимые. В режиме «Сквозь отделку» панели — тоже поверхность касания. */
+    const hit = ray.intersectObjects(space.group.children.filter((o) => o.visible), false)[0];
+    if (hit && (space.xrayTargets.includes(hit.object) || (xray.target > 0 && hit.object.isInstancedMesh))) setXray(xray.target === 0);
   });
 
   /* Кнопка поверхности: камера подлетает к ней, панели на ней заново выкладываются. */
@@ -977,7 +979,10 @@ function buildRoom(scene, { shadows, mobile }) {
     const depth = 0.05;
     const zFace = ROOM.z1 - 0.012;
     const doorLeaf = walnut.clone();
-    doorLeaf.color.set("#4a3a30");
+    doorLeaf.color.set("#a88b6a");
+    doorLeaf.roughness = 0.5;
+    doorLeaf.envMapIntensity = 0.8;
+    const caseMat = new THREE.MeshStandardMaterial({ color: "#a98d63", roughness: 0.4, metalness: 0.75, envMapIntensity: 1.1 });
     const grooveMat = new THREE.MeshStandardMaterial({ color: "#1a1410", roughness: 0.7 });
 
     const box = (w, h, d, x, y, z, mat) => {
@@ -1000,9 +1005,17 @@ function buildRoom(scene, { shadows, mobile }) {
     const caseD = 0.018;
     const caseZ = ROOM.z1 - caseD / 2 - 0.001;
     const caseOuterW = outerW + casing * 2;
-    box(casing, outerH + casing, caseD, -(outerW / 2 + casing / 2), (outerH + casing) / 2, caseZ, blackMetal);
-    box(casing, outerH + casing, caseD, outerW / 2 + casing / 2, (outerH + casing) / 2, caseZ, blackMetal);
-    box(caseOuterW, casing, caseD, 0, outerH + casing / 2, caseZ, blackMetal);
+    box(casing, outerH + casing, caseD, -(outerW / 2 + casing / 2), (outerH + casing) / 2, caseZ, caseMat);
+    box(casing, outerH + casing, caseD, outerW / 2 + casing / 2, (outerH + casing) / 2, caseZ, caseMat);
+    box(caseOuterW, casing, caseD, 0, outerH + casing / 2, caseZ, caseMat);
+
+    /* Тёплая LED-линия над дверью и мягкий свет на полотно, чтобы дверь читалась в тёмной комнате. */
+    const ledMat = new THREE.MeshBasicMaterial({ color: "#ffd9a8", toneMapped: false });
+    box(caseOuterW, 0.012, 0.012, 0, outerH + casing + 0.05, ROOM.z1 - 0.008, ledMat);
+    const doorSpot = new THREE.SpotLight("#ffcf9a", mobile ? 16 : 20, 4.2, 0.75, 0.9, 1.4);
+    doorSpot.position.set(0, outerH + casing + 0.12, ROOM.z1 - 0.32);
+    doorSpot.target.position.set(0, 1.05, ROOM.z1 - 0.02);
+    door.add(doorSpot, doorSpot.target);
 
     /* Полотно чуть утоплено в короб. */
     const leafD = 0.038;
