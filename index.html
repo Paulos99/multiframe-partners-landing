@@ -8,7 +8,7 @@
   <title>Для дизайнеров — звукоизоляционные системы StP MultiFRAME</title>
   <meta name="description" content="Предназначены для звукоизоляции от внешних и внутренних источников шума, а также для создания акустического комфорта и избавления от эффекта эха в пространстве.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/styles.css?v=lobby1">
+  <link rel="stylesheet" href="css/styles.css?v=edits1208">
   <script type="importmap">
   {
     "imports": {
@@ -22,7 +22,7 @@
   <link rel="preload" href="assets/models/wavy.glb" as="fetch" crossorigin>
   <link rel="preload" href="assets/vendor/three/draco/gltf/draco_wasm_wrapper.js" as="fetch" crossorigin>
   <link rel="preload" href="assets/vendor/three/draco/gltf/draco_decoder.wasm" as="fetch" crossorigin>
-  <script type="module" src="js/hero.bundle.js?v=lobby1"></script>
+  <script type="module" src="js/hero.bundle.js?v=edits1208"></script>
 </head>
 <body id="top">
   <a class="skip" href="#content">К содержанию</a>
@@ -391,7 +391,9 @@
           </svg>
         </button>
       </div>
-      <form class="lead-form" id="lead-form" novalidate>
+      <form class="lead-form" id="lead-form" novalidate
+            data-endpoint=""
+            data-recipient="n_mantrova@stplus.ru">
         <input type="hidden" name="topic" id="lead-topic" value="">
         <label class="field">
           Имя
@@ -422,10 +424,13 @@
           <span class="field-error" data-error-for="comment"></span>
         </label>
         <div>
-          <label class="consent">
-            <input name="consent" type="checkbox" required>
-            <span>Согласен на обработку персональных данных</span>
-          </label>
+          <div class="consent">
+            <input id="lead-consent" name="consent" type="checkbox" required>
+            <span>
+              <label for="lead-consent">Согласен на обработку персональных данных в соответствии с</label>
+              <a href="https://stp-russia.ru/privacy-policy/" target="_blank" rel="noopener noreferrer">политикой конфиденциальности</a>
+            </span>
+          </div>
           <span class="field-error" data-error-for="consent"></span>
         </div>
         <button class="btn" type="submit">Отправить</button>
@@ -519,6 +524,6 @@
   </dialog>
 
   <script src="js/smooth.js"></script>
-  <script src="js/main.js?v=lobby1"></script>
+  <script src="js/main.js?v=edits1208"></script>
 </body>
 </html>

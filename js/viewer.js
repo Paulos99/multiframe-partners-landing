@@ -884,6 +884,86 @@ function buildRoom(scene, { shadows, mobile }) {
   });
   scene.add(new THREE.Mesh(mergeGeometries(washLens), downMat));
 
+  /* Входная дверь на стене напротив панелей (z = ROOM.z1). Отдельный объект в коде, GLB не трогаем.
+     Тёмное дерево как у стола, короб и наличник из чёрного металла, ручка-рычаг из хрома. */
+  {
+    const door = new THREE.Group();
+    door.name = "entrance-door";
+    const leafW = 0.9;
+    const leafH = 2.1;
+    const jamb = 0.06;
+    const casing = 0.045;
+    const depth = 0.05;
+    const zFace = ROOM.z1 - 0.012;
+    const doorLeaf = walnut.clone();
+    doorLeaf.color.set("#4a3a30");
+    const grooveMat = new THREE.MeshStandardMaterial({ color: "#1a1410", roughness: 0.7 });
+
+    const box = (w, h, d, x, y, z, mat) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      m.castShadow = shadows;
+      m.receiveShadow = shadows;
+      door.add(m);
+      return m;
+    };
+
+    /* Короб: две стойки и перемычка, чуть выступают в комнату. */
+    const outerW = leafW + jamb * 2;
+    const outerH = leafH + jamb;
+    box(jamb, outerH, depth, -(leafW / 2 + jamb / 2), outerH / 2, zFace - depth / 2, blackMetal);
+    box(jamb, outerH, depth, leafW / 2 + jamb / 2, outerH / 2, zFace - depth / 2, blackMetal);
+    box(outerW, jamb, depth, 0, leafH + jamb / 2, zFace - depth / 2, blackMetal);
+
+    /* Наличник: плоская рамка чуть шире короба, вплотную к стене. */
+    const caseD = 0.018;
+    const caseZ = ROOM.z1 - caseD / 2 - 0.001;
+    const caseOuterW = outerW + casing * 2;
+    box(casing, outerH + casing, caseD, -(outerW / 2 + casing / 2), (outerH + casing) / 2, caseZ, blackMetal);
+    box(casing, outerH + casing, caseD, outerW / 2 + casing / 2, (outerH + casing) / 2, caseZ, blackMetal);
+    box(caseOuterW, casing, caseD, 0, outerH + casing / 2, caseZ, blackMetal);
+
+    /* Полотно чуть утоплено в короб. */
+    const leafD = 0.038;
+    const leafZ = zFace - 0.01 - leafD / 2;
+    box(leafW - 0.008, leafH - 0.006, leafD, 0, (leafH - 0.006) / 2, leafZ, doorLeaf);
+
+    /* Две филёнки: тонкая рамка из того же дерева, чуть светлее за счёт выступа. */
+    const inset = 0.07;
+    const groove = 0.012;
+    const addPanel = (y0, y1) => {
+      const pw = leafW - inset * 2;
+      const ph = y1 - y0;
+      const cy = (y0 + y1) / 2;
+      const gd = 0.006;
+      const gz = leafZ - leafD / 2 - gd / 2;
+      box(pw, groove, gd, 0, y1 - groove / 2, gz, grooveMat);
+      box(pw, groove, gd, 0, y0 + groove / 2, gz, grooveMat);
+      box(groove, ph, gd, -pw / 2 + groove / 2, cy, gz, grooveMat);
+      box(groove, ph, gd, pw / 2 - groove / 2, cy, gz, grooveMat);
+    };
+    addPanel(0.16, 0.98);
+    addPanel(1.12, leafH - 0.16);
+
+    /* Ручка-рычаг справа, на высоте ~1,05 м, со стороны комнаты. */
+    const hx = leafW / 2 - 0.09;
+    const hy = 1.05;
+    const hz = leafZ - leafD / 2;
+    const rose = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.012, 20), chrome);
+    rose.rotation.x = Math.PI / 2;
+    rose.position.set(hx, hy, hz - 0.006);
+    door.add(rose);
+    const lever = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.016, 0.016), chrome);
+    lever.position.set(hx - 0.045, hy, hz - 0.028);
+    door.add(lever);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.02, 12), chrome);
+    neck.rotation.x = Math.PI / 2;
+    neck.position.set(hx, hy, hz - 0.016);
+    door.add(neck);
+
+    scene.add(door);
+  }
+
   /* Общий тёплый рассеянный свет — тёмно, но читаемо. */
   scene.add(new THREE.HemisphereLight("#e8e4de", "#2a2826", 0.62));
 

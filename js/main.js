@@ -38,8 +38,23 @@ var DOCS = {
 /* Единая точка подключения обработчика заявок.
    Замените тело функции, когда появится бэкенд. Контракт аргумента не менять. */
 function submitLead(payload) {
-  console.log("submitLead", payload);
-  return Promise.resolve({ ok: true });
+  /* Адрес обработчика задаётся на форме: <form data-endpoint="...">.
+     Пусто — как сейчас на стенде: заявка только в консоли, письмо никуда не уходит.
+     Когда агентство подключит свой обработчик, укажите его URL в data-endpoint. */
+  var form = document.getElementById("lead-form");
+  var endpoint = form && (form.getAttribute("data-endpoint") || "").trim();
+  if (!endpoint) {
+    console.log("submitLead", payload);
+    return Promise.resolve({ ok: true });
+  }
+  return fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify(payload)
+  }).then(function (res) {
+    if (!res.ok) throw new Error("lead " + res.status);
+    return res.json().catch(function () { return { ok: true }; });
+  });
 }
 
 (function () {
@@ -845,7 +860,7 @@ function submitLead(payload) {
   var sceneHost = document.querySelector("[data-viewer]");
   if (sceneHost) {
     var startViewer = function () {
-      import("./viewer.js?v=lobby1").then(function (mod) {
+      import("./viewer.js?v=edits1208").then(function (mod) {
         return mod.mountViewer(sceneHost);
       }).catch(function (error) {
         console.log("viewer", error);
