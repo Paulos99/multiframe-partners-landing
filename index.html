@@ -8,7 +8,7 @@
   <title>Для дизайнеров — звукоизоляционные системы StP MultiFRAME</title>
   <meta name="description" content="Предназначены для звукоизоляции от внешних и внутренних источников шума, а также для создания акустического комфорта и избавления от эффекта эха в пространстве.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/styles.css?v=edits1208">
+  <link rel="stylesheet" href="css/styles.css?v=bedroom1">
   <script type="importmap">
   {
     "imports": {
@@ -22,7 +22,7 @@
   <link rel="preload" href="assets/models/wavy.glb" as="fetch" crossorigin>
   <link rel="preload" href="assets/vendor/three/draco/gltf/draco_wasm_wrapper.js" as="fetch" crossorigin>
   <link rel="preload" href="assets/vendor/three/draco/gltf/draco_decoder.wasm" as="fetch" crossorigin>
-  <script type="module" src="js/hero.bundle.js?v=edits1208"></script>
+  <script type="module" src="js/hero.bundle.js?v=bedroom1"></script>
 </head>
 <body id="top">
   <a class="skip" href="#content">К содержанию</a>
@@ -107,7 +107,7 @@
       </div>
     </section>
 
-    <!-- 3D-просмотр: блок не из презентации. Два помещения, панели на стене и на потолке одновременно. -->
+    <!-- 3D-просмотр: блок не из презентации. Три помещения, панели на стене и на потолке одновременно. -->
     <section class="scene-test dark" id="scene-test" aria-labelledby="scene-title">
       <div class="container scene-top">
         <div class="scene-copy reveal">
@@ -118,10 +118,15 @@
           <div class="mode-switch" role="group" aria-label="Помещение">
             <button class="mode-btn" type="button" data-space="meeting" aria-pressed="true">Переговорная</button>
             <button class="mode-btn" type="button" data-space="lobby" aria-pressed="false">Лобби</button>
+            <button class="mode-btn" type="button" data-space="bedroom" aria-pressed="false">Спальня</button>
           </div>
           <div class="mode-switch" role="group" aria-label="Поверхность">
             <button class="mode-btn" type="button" data-mode="wall" aria-pressed="true">Стена</button>
             <button class="mode-btn" type="button" data-mode="ceiling" aria-pressed="false">Потолок</button>
+          </div>
+          <div class="mode-switch" role="group" aria-label="Отделка" data-xray-group hidden>
+            <button class="mode-btn" type="button" data-xray aria-pressed="false">Без отделки</button>
+            <button class="mode-btn" type="button" data-replay disabled>Повторить</button>
           </div>
         </div>
       </div>
@@ -524,6 +529,6 @@
   </dialog>
 
   <script src="js/smooth.js"></script>
-  <script src="js/main.js?v=edits1208"></script>
+  <script src="js/main.js?v=bedroom1"></script>
 </body>
 </html>

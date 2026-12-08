@@ -541,6 +541,8 @@ html.native-smooth { scroll-behavior: smooth; }
   gap: 10px 28px;
 }
 .scene-controls .mode-switch { align-self: auto; }
+.mode-switch[hidden] { display: none; }
+.mode-btn:disabled { opacity: 0.4; cursor: default; }
 .viewer[aria-busy="true"] .viewer-fallback { transition-duration: 0.45s; }
 
 .viewer-wrap { width: 100%; }
