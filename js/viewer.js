@@ -1,6 +1,7 @@
 /* TEST: тестовый 3D-блок. Не часть презентации.
    Три пространства: переговорная (сразу), лобби отеля (js/lobby.js) и спальня (js/bedroom.js) — грузятся при первом выборе.
-   В спальне панели спрятаны под отделкой: кнопка «Без отделки» или касание стены/потолка делает отделку прозрачной.
+   В спальне панели спрятаны под отделкой: «Сквозь отделку» или касание стены/потолка делает отделку прозрачной
+   и проигрывает монтаж по инструкции (space.install: шаги с подписями).
    В каждом панели StP MultiFRAME смонтированы и на стене, и на потолке одновременно. Кнопки «Стена / Потолок»
    подводят камеру к поверхности и заново проигрывают на ней выкладку панелей.
    Одна лёгкая модель на все тайлы: assets/models/panel-lite.glb — 600×800×57 мм, только лицевой рельеф (~8 тыс. треугольников),
@@ -227,6 +228,7 @@ export function mountViewer(host) {
 
   /* Заново проиграть выкладку: панели снимаются в обратном порядке и встают снова. */
   function replay(rt, fromEmpty, delay = 0) {
+    if (!rt) return;
     rt.stagger = reduce ? 0 : Math.min(0.085, 2.1 / rt.n);
     rt.outStagger = reduce ? 0 : Math.min(0.03, 0.55 / rt.n);
     rt.phase = fromEmpty ? "in" : "out";
@@ -296,6 +298,7 @@ export function mountViewer(host) {
   let onScreen = true;
   let ready = false;
   let lastTick = performance.now();
+  let doorObj = null;
   const lightMix = { value: 0, target: 0 };
 
   function frame(now) {
@@ -311,6 +314,7 @@ export function mountViewer(host) {
           if (!layoutSurface(rt, dt)) all = false;
         }
       }
+      if (space.install && space.install.playing && space.install.tick(dt)) all = false;
       if (!all) busy = true;
       host.dataset.sceneSettled = all ? "1" : "0";
     }
@@ -351,6 +355,11 @@ export function mountViewer(host) {
     }
 
     const moved = controls.update();
+    /* Дверь переговорной (стена z = ROOM.z1, за камерой) никогда не загораживает вид: если камера подошла к ней ближе 0,6 м, прячем её. */
+    if (space && space.id === "meeting") {
+      if (!doorObj) doorObj = space.group.getObjectByName("entrance-door");
+      if (doorObj) doorObj.visible = camera.position.z < ROOM.z1 - 0.6;
+    }
     if (busy || moved) renderer.render(scene, camera);
     if (busy || moved) requestAnimationFrame(frame);
     else running = false;
@@ -381,6 +390,11 @@ export function mountViewer(host) {
   }
   /* Выкладка на обеих поверхностях: сначала та, на которую смотрим, потом вторая. */
   function replayXray(fromEmpty) {
+    if (space.install) {
+      space.install.start(mode);
+      host.dataset.sceneSettled = "0";
+      return;
+    }
     const first = space.runtime[mode];
     const second = space.runtime[mode === "wall" ? "ceiling" : "wall"];
     const lead = fromEmpty ? 0.45 : 0;
@@ -402,6 +416,7 @@ export function mountViewer(host) {
     const on = has && xray.target > 0;
     if (xrayBtn) xrayBtn.setAttribute("aria-pressed", on ? "true" : "false");
     if (replayBtn) replayBtn.hidden = !on;
+    if (caption) caption.hidden = !(on && space.install && caption.textContent);
     if (hint) {
       const touch = window.matchMedia("(hover: none)").matches;
       hint.textContent = !has ? hintIdle()
@@ -544,6 +559,15 @@ export function mountViewer(host) {
     userActive = false;
     xray.value = xray.target = 0;
     host.dataset.sceneXray = "0";
+    if (sp.install) {
+      sp.install.onCaption = (text) => {
+        if (caption) {
+          caption.textContent = text;
+          caption.hidden = !(text && xray.target > 0);
+        }
+        host.dataset.sceneStep = text;
+      };
+    }
     applyXray();
     syncXrayUi();
     computeView(mode, 0);
@@ -575,6 +599,7 @@ export function mountViewer(host) {
   const xrayGroup = scope.querySelector("[data-xray-group]");
   const xrayBtn = scope.querySelector("[data-xray]");
   const replayBtn = scope.querySelector("[data-replay]");
+  const caption = host.querySelector("[data-caption]");
   if (xrayBtn) xrayBtn.addEventListener("click", () => setXray(xray.target === 0));
   if (replayBtn) replayBtn.addEventListener("click", () => {
     if (!ready || !space || !space.xray || xray.target === 0) return;
@@ -596,8 +621,11 @@ export function mountViewer(host) {
     ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     /* Невидимые объекты луч тоже ловит, поэтому берём только видимые. В режиме «Сквозь отделку» панели — тоже поверхность касания. */
-    const hit = ray.intersectObjects(space.group.children.filter((o) => o.visible), false)[0];
-    if (hit && (space.xrayTargets.includes(hit.object) || (xray.target > 0 && hit.object.isInstancedMesh))) setXray(xray.target === 0);
+    const meshes = [];
+    space.group.traverseVisible((o) => { if (o.isMesh) meshes.push(o); });
+    const hit = ray.intersectObjects(meshes, false)[0];
+    const inInstall = hit && space.install && hit.object.parent === space.install.group;
+    if (hit && (space.xrayTargets.includes(hit.object) || (xray.target > 0 && (inInstall || hit.object.isInstancedMesh)))) setXray(xray.target === 0);
   });
 
   /* Кнопка поверхности: камера подлетает к ней, панели на ней заново выкладываются. */
@@ -613,7 +641,9 @@ export function mountViewer(host) {
       window.clearTimeout(idleTimer);
       lightMix.target = mode === "ceiling" ? 1 : 0;
       /* В спальне под отделкой панелей не видно — выкладку показываем только в режиме «Без отделки». */
-      if (!space.xray || xray.target > 0) replay(space.runtime[mode], false);
+      if (space.install) {
+        if (xray.target > 0) replayXray(true);
+      } else if (!space.xray || xray.target > 0) replay(space.runtime[mode], false);
       host.dataset.sceneSettled = "0";
       kick();
     });
@@ -626,7 +656,7 @@ export function mountViewer(host) {
     if (spaces[id]) return Promise.resolve(spaces[id]);
     const builders = {
       lobby: () => import("./lobby.js").then((mod) => mod.buildLobby(kit)),
-      bedroom: () => import("./bedroom.js?v=stand1208").then((mod) => mod.buildBedroom(kit))
+      bedroom: () => import("./bedroom.js?v=install1208").then((mod) => mod.buildBedroom(kit))
     };
     if (!builders[id]) return Promise.reject(new Error("unknown space " + id));
     return builders[id]().then((sp) => {
@@ -690,12 +720,14 @@ export function mountViewer(host) {
   };
   return loader.loadAsync(loUrl).then((gltf) => {
     panelGeo = toGeo(gltf);
+    kit.panelGeo = panelGeo;
     draco.dispose();
     panelFlatMat.normalMap = bakeNormalMap(renderer, panelGeo, mobile ? 256 : 320);
     panelFlatMat.normalScale.set(2.4, 2.4);
     panelFlatMat.needsUpdate = true;
     flatGeo = new THREE.PlaneGeometry(PANEL_W, PANEL_H);
     flatGeo.translate(0, 0, 0.004);
+    kit.flatGeo = flatGeo;
     attachSurfaces(meeting);
     replay(meeting.runtime.wall, true);
     ready = true;

@@ -561,6 +561,15 @@ html.native-smooth { scroll-behavior: smooth; }
   background: rgba(22, 22, 21, 0.62); color: #f3eee8; cursor: pointer;
 }
 .viewer-replay[hidden] { display: none; }
+.viewer-caption {
+  position: absolute; z-index: 2; top: 12px; left: 12px; margin: 0;
+  max-width: calc(100% - 84px); padding: 9px 14px 10px;
+  border-left: 2px solid var(--accent); border-radius: 2px;
+  background: rgba(22, 22, 21, 0.72); color: #f3eee8;
+  font-size: 0.86rem; font-weight: 500; letter-spacing: 0.02em; line-height: 1.3;
+  pointer-events: none;
+}
+.viewer-caption[hidden] { display: none; }
 .viewer-replay:hover { background: var(--accent); border-color: var(--accent); }
 @media (max-width: 480px) {
   .scene-row .mode-btn { padding-left: 14px; padding-right: 14px; }

@@ -7,14 +7,20 @@
 
 import * as THREE from "three";
 import { mergeGeometries } from "../assets/vendor/three/addons/utils/BufferGeometryUtils.js";
-import { gridSurface, ensureNonIndexedCompat, roundedRect, rng, contactGeo, contactMesh } from "./viewer.js";
+import { ensureNonIndexedCompat, roundedRect, rng, contactGeo, contactMesh } from "./viewer.js";
 
 const R = { x0: -2.1, x1: 2.1, z0: -2.0, z1: 2.8, slab: 2.7, film: 2.6 };
 /* Каркасная стена: гипсокартон 12,5 мм на z0, стойки 50×75 мм, за ними — несущая стена. */
+/* Стена за изголовьем по инструкции (каркасная система): несущая стена → панели 50 мм → стойки ПС 60×27 → ГКЛ 12,5 мм. */
+const PANEL_T = 0.05;
+const STUD_T = 0.027;
 const DRY = 0.0125;
-const STUD_D = 0.075;
-const BACK_Z = R.z0 - DRY - STUD_D;
-const WIN = { z0: -0.5, z1: 0.9, y0: 0.85, y1: 2.3, depth: 0.22 };
+const BACK_Z = R.z0 - DRY - STUD_T - PANEL_T;
+/* Панель StP MultiFRAME 750 × 550 × 50 мм. */
+const PW = 0.75;
+const PH = 0.55;
+/* Окно на левой стене, ближе к камере: не закрывает стену за изголовьем и потолок. */
+const WIN = { z0: 0.75, z1: 2.15, y0: 0.85, y1: 2.3, depth: 0.22 };
 const BED = { w: 1.6, l: 2.0, top: 0.58 };
 const STAND = { x: 1.205, z: R.z0 + 0.21, w: 0.45, d: 0.4, h: 0.52 };
 
@@ -71,46 +77,46 @@ export async function buildBedroom(kit) {
   mats.floor.map.repeat.set(W / 1.2, D / 1.08);
   put("floor", floor);
 
-  const left = new THREE.PlaneGeometry(D, R.slab);
-  left.rotateY(Math.PI / 2);
-  left.translate(R.x0, R.slab / 2, (R.z1 + BACK_Z) / 2);
-  put("paint", left);
+  const right = new THREE.PlaneGeometry(D, R.slab);
+  right.rotateY(-Math.PI / 2);
+  right.translate(R.x1, R.slab / 2, (R.z1 + BACK_Z) / 2);
+  put("paint", right);
   const back = new THREE.PlaneGeometry(W, R.slab);
   back.rotateY(Math.PI);
   back.translate(0, R.slab / 2, R.z1);
   put("paint", back);
-  /* Правая стена с оконным проёмом. Форма в координатах (z, y). */
-  const rs = new THREE.Shape();
-  rs.moveTo(BACK_Z, 0);
-  rs.lineTo(R.z1, 0);
-  rs.lineTo(R.z1, R.slab);
-  rs.lineTo(BACK_Z, R.slab);
-  rs.closePath();
+  /* Левая стена с оконным проёмом. Форма в координатах (−z, y): после поворота на +90° лицом в комнату (+x). */
+  const ls = new THREE.Shape();
+  ls.moveTo(-R.z1, 0);
+  ls.lineTo(-BACK_Z, 0);
+  ls.lineTo(-BACK_Z, R.slab);
+  ls.lineTo(-R.z1, R.slab);
+  ls.closePath();
   const hole = new THREE.Path();
-  hole.moveTo(WIN.z0, WIN.y0);
-  hole.lineTo(WIN.z0, WIN.y1);
-  hole.lineTo(WIN.z1, WIN.y1);
-  hole.lineTo(WIN.z1, WIN.y0);
+  hole.moveTo(-WIN.z1, WIN.y0);
+  hole.lineTo(-WIN.z0, WIN.y0);
+  hole.lineTo(-WIN.z0, WIN.y1);
+  hole.lineTo(-WIN.z1, WIN.y1);
   hole.closePath();
-  rs.holes.push(hole);
-  const right = new THREE.ShapeGeometry(rs);
-  right.rotateY(-Math.PI / 2);
-  right.translate(R.x1, 0, 0);
-  put("paint", right);
+  ls.holes.push(hole);
+  const left = new THREE.ShapeGeometry(ls);
+  left.rotateY(Math.PI / 2);
+  left.translate(R.x0, 0, 0);
+  put("paint", left);
   /* Откосы. */
   const wd = WIN.depth;
   const revTop = new THREE.PlaneGeometry(wd, WIN.z1 - WIN.z0);
   revTop.rotateX(Math.PI / 2);
-  revTop.translate(R.x1 + wd / 2, WIN.y1, (WIN.z0 + WIN.z1) / 2);
+  revTop.translate(R.x0 - wd / 2, WIN.y1, (WIN.z0 + WIN.z1) / 2);
   put("paint", revTop);
   [[WIN.z0, 0], [WIN.z1, Math.PI]].forEach(([z, ry]) => {
     const g = new THREE.PlaneGeometry(wd, WIN.y1 - WIN.y0);
     g.rotateY(ry);
-    g.translate(R.x1 + wd / 2, (WIN.y0 + WIN.y1) / 2, z);
+    g.translate(R.x0 - wd / 2, (WIN.y0 + WIN.y1) / 2, z);
     put("paint", g);
   });
-  /* Рама, импост, подоконник, «небо» за стеклом. */
-  const fx = R.x1 + 0.12;
+  /* Рама, импост, подоконник, вечер за стеклом. */
+  const fx = R.x0 - 0.12;
   const fw = WIN.z1 - WIN.z0;
   const fh = WIN.y1 - WIN.y0;
   const fz = (WIN.z0 + WIN.z1) / 2;
@@ -121,31 +127,27 @@ export async function buildBedroom(kit) {
   box("white", 0.07, fh - 2 * pr, pr, fx, fy, WIN.z0 + pr / 2);
   box("white", 0.07, fh - 2 * pr, pr, fx, fy, WIN.z1 - pr / 2);
   box("white", 0.07, fh - 2 * pr, 0.08, fx, fy, fz);
-  box("white", 0.045, 0.025, fw - 2 * pr, fx - 0.005, WIN.y0 + 0.42, fz);
-  box("white", 0.27, 0.025, fw + 0.12, R.x1 + 0.02 - 0.065 + 0.0, WIN.y0 - 0.0125, fz);
+  box("white", 0.27, 0.025, fw + 0.12, R.x0 + 0.045, WIN.y0 - 0.0125, fz);
   const sky = new THREE.PlaneGeometry(fw, fh);
-  sky.rotateY(-Math.PI / 2);
-  sky.translate(fx + 0.03, fy, fz);
+  sky.rotateY(Math.PI / 2);
+  sky.translate(fx - 0.03, fy, fz);
   put("sky", sky);
-  /* Шторы: волна по ширине, висят от полотна до пола. */
+  /* Шторы со складками по бокам окна. */
   [[WIN.z0 - 0.24, 0.46], [WIN.z1 + 0.24, 0.46]].forEach(([zc, cw], k) => {
     const g = new THREE.PlaneGeometry(cw, R.film - 0.04, 44, 8);
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const u = p.getX(i) / cw;
       const t = p.getY(i) / (R.film - 0.04) + 0.5;
-      /* Складки: основная волна и слабая вторая, внизу чуть шире, чем у карниза. */
       p.setZ(i, (Math.sin(u * Math.PI * 8 + k) * 0.032 + Math.sin(u * Math.PI * 19 + k * 2) * 0.006) * (0.75 + 0.25 * (1 - t)));
       p.setX(i, p.getX(i) * (0.94 + 0.06 * (1 - t)));
     }
     g.computeVertexNormals();
-    g.rotateY(-Math.PI / 2);
-    g.translate(R.x1 - 0.09, (R.film - 0.04) / 2 + 0.015, zc);
+    g.rotateY(Math.PI / 2);
+    g.translate(R.x0 + 0.09, (R.film - 0.04) / 2 + 0.015, zc);
     put("curtain", g);
   });
-
-  /* Карниз над окном. */
-  box("black", 0.03, 0.03, WIN.z1 - WIN.z0 + 1.1, R.x1 - 0.1, R.film - 0.03, fz);
+  box("black", 0.03, 0.03, Math.min(WIN.z1 - WIN.z0 + 1.1, R.z1 - WIN.z0 + 0.5), R.x0 + 0.1, R.film - 0.03, Math.min(fz, R.z1 - 0.8));
 
   /* Перекрытие и несущая стена за каркасом. */
   const slab = new THREE.PlaneGeometry(W, D);
@@ -156,21 +158,11 @@ export async function buildBedroom(kit) {
   masonry.translate(0, R.slab / 2, BACK_Z);
   put("concrete", masonry);
 
-  /* --- Каркас стены: стойки через 600 мм, перемычки на 0,8 / 1,6 / 2,4 м --- */
-  const sz = R.z0 - DRY - STUD_D / 2;
-  for (let i = 1; i < 7; i++) box("metal", 0.05, R.slab, STUD_D, R.x0 + i * 0.6, R.slab / 2, sz);
-  box("metal", 0.026, R.slab, STUD_D, R.x0 + 0.013, R.slab / 2, sz);
-  box("metal", 0.026, R.slab, STUD_D, R.x1 - 0.013, R.slab / 2, sz);
-  box("metal", W, 0.035, STUD_D + 0.003, 0, 0.0175, sz);
-  box("metal", W, 0.035, STUD_D + 0.003, 0, R.slab - 0.0175, sz);
-  [0.8, 1.6, 2.4].forEach((y) => box("metal", W - 0.06, 0.05, STUD_D - 0.004, 0, y, sz));
 
   /* --- Плинтус (кроме каркасной стены — у неё свой ниже) --- */
-  box("white", 0.014, 0.07, D - 0.01, R.x0 + 0.007, 0.035, (R.z1 + R.z0) / 2);
+  box("white", 0.014, 0.07, D - 0.01, R.x1 - 0.007, 0.035, (R.z1 + R.z0) / 2);
   box("white", W, 0.07, 0.014, 0, 0.035, R.z1 - 0.007);
-  box("white", 0.014, 0.07, R.z1 - WIN.z1, R.x1 - 0.007, 0.035, (R.z1 + WIN.z1) / 2);
-  box("white", 0.014, 0.07, WIN.z0 - R.z0, R.x1 - 0.007, 0.035, (WIN.z0 + R.z0) / 2);
-  box("white", 0.014, 0.07, WIN.z1 - WIN.z0, R.x1 - 0.007, 0.035, fz);
+  box("white", 0.014, 0.07, D - 0.01, R.x0 + 0.007, 0.035, (R.z1 + R.z0) / 2);
   box("white", W - 0.03, 0.07, 0.014, 0, 0.035, R.z0 + 0.007);
 
   /* --- Ковёр --- */
@@ -248,8 +240,7 @@ export async function buildBedroom(kit) {
     group.add(mesh);
     meshes[key] = mesh;
   }
-  /* Каркас под отделкой не рисуем, пока отделка непрозрачная. */
-  meshes.metal.visible = false;
+
   group.add(contactMesh(contacts));
 
   /* --- Отделка, которая становится прозрачной --- */
@@ -259,11 +250,11 @@ export async function buildBedroom(kit) {
     fades.push([mat, mat.opacity, min]);
     return mat;
   };
-  const drywallMat = fade(new THREE.MeshStandardMaterial({ color: "#c3c8bd", roughness: 0.9, envMapIntensity: 0.35 }), 0.1);
+  const drywallMat = fade(new THREE.MeshStandardMaterial({ color: "#c3c8bd", roughness: 0.9, envMapIntensity: 0.35 }), 0);
   const drywall = new THREE.Mesh(new THREE.PlaneGeometry(W, R.slab), drywallMat);
   drywall.position.set(0, R.slab / 2, R.z0);
   drywall.renderOrder = 2;
-  const filmMat = fade(new THREE.MeshStandardMaterial({ color: "#f6f4f0", emissive: "#d9d3c8", emissiveIntensity: 0.32, roughness: 0.55, envMapIntensity: 0.5 }), 0.08);
+  const filmMat = new THREE.MeshStandardMaterial({ color: "#f6f4f0", emissive: "#cfc6b8", emissiveIntensity: 0.18, roughness: 0.55, envMapIntensity: 0.5, transparent: true });
   const filmGeo = new THREE.PlaneGeometry(W, R.z1 - R.z0);
   filmGeo.rotateX(Math.PI / 2);
   const film = new THREE.Mesh(filmGeo, filmMat);
@@ -293,7 +284,7 @@ export async function buildBedroom(kit) {
   group.add(spots);
   /* Тёплые пятна света от ламп на стене и на тумбочках. */
   const glowTex = glowTexture("255,200,140");
-  const wallGlowMat = fade(new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), 0);
+  const wallGlowMat = fade(new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), 0);
   const topGlowMat = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   lampGlows.forEach((x) => {
     const wg = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), wallGlowMat);
@@ -305,21 +296,14 @@ export async function buildBedroom(kit) {
     tg.renderOrder = 4;
     group.add(wg, tg);
   });
-  /* Дневной свет из окна на полу. */
-  const sunGeo = new THREE.PlaneGeometry(2.4, 2.0);
-  sunGeo.rotateX(-Math.PI / 2);
-  const sun = new THREE.Mesh(sunGeo, new THREE.MeshBasicMaterial({ map: glowTexture("255,244,226"), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-  sun.position.set(R.x1 - 1.0, 0.016, fz);
-  sun.renderOrder = 4;
-  group.add(sun);
 
-  /* --- Свет (без теней) --- */
-  group.add(new THREE.HemisphereLight("#fff3e4", "#6f6254", 0.9));
-  const day = new THREE.DirectionalLight("#fff0dc", 1.7);
-  day.position.set(6, 3.0, 1.2);
-  day.target.position.set(0, 0.8, -0.8);
-  const fill = new THREE.DirectionalLight("#ffe8d0", 0.55);
-  fill.position.set(-0.6, 2.2, 5);
+  /* --- Свет (без теней): вечер. Главный свет — тёплые лампы, из окна слабый холодный. --- */
+  group.add(new THREE.HemisphereLight("#b9c4dc", "#4a3c30", 0.55));
+  const day = new THREE.DirectionalLight("#8ea4cf", 0.55);
+  day.position.set(-6, 2.6, 1.4);
+  day.target.position.set(0, 0.8, 0);
+  const fill = new THREE.DirectionalLight("#ffd9b0", 0.38);
+  fill.position.set(0.6, 2.2, 5);
   fill.target.position.set(0, 1, -2);
   /* Для потолка: низкий свет снизу вдоль плиты, чтобы читался рельеф. */
   const graze = new THREE.DirectionalLight("#fff0e0", 0);
@@ -327,29 +311,19 @@ export async function buildBedroom(kit) {
   graze.target.position.set(0.6, R.slab, -1.2);
   const under = new THREE.PointLight("#ffe4c4", 0, 6, 1.2);
   under.position.set(0, 1.5, 0.6);
-  group.add(day, day.target, fill, fill.target, graze, graze.target, under);
+  /* Только в режиме «Сквозь отделку»: скользящий тёплый свет по стене за изголовьем, чтобы читался рельеф панелей. */
+  const xlight = new THREE.DirectionalLight("#ffe6c8", 0);
+  xlight.position.set(3.2, 1.6, 0.2);
+  xlight.target.position.set(-0.4, 1.3, R.z0);
+  group.add(day, day.target, fill, fill.target, graze, graze.target, under, xlight, xlight.target);
   lampGlows.forEach((x) => {
-    const l = new THREE.PointLight("#ffc98a", 2.2, 3.4, 2);
+    const l = new THREE.PointLight("#ffc584", 3.6, 4.2, 1.8);
     l.position.set(x, STAND.h + 0.32, STAND.z - 0.03);
     group.add(l);
   });
 
-  /* --- Поверхности с панелями --- */
-  const surfaces = {
-    /* 7 ячеек × 0,6 м на всю ширину, 3 ряда по 0,8 м. Панель чуть меньше ячейки — между ними профиль. */
-    wall: Object.assign(gridSurface({ cols: 7, rows: 4, origin: new THREE.Vector3(0, 1.6, BACK_Z + 0.002), u: new THREE.Vector3(1, 0, 0), v: new THREE.Vector3(0, 1, 0), n: new THREE.Vector3(0, 0, 1), tilt: -1 }), { fit: 0.905, noBacking: true }),
-    /* 7 × 0,6 = 4,2 м по ширине, 6 × 0,8 = 4,8 м по глубине — весь потолок над полотном. */
-    ceiling: Object.assign(gridSurface({ cols: 7, rows: 6, origin: new THREE.Vector3(0, R.slab - 0.002, (R.z0 + R.z1) / 2), u: new THREE.Vector3(1, 0, 0), v: new THREE.Vector3(0, 0, 1), n: new THREE.Vector3(0, -1, 0), tilt: 1, flat: mobile }), { fit: 0.985, noBacking: true })
-  };
-
-  /* Четвёртый ряд стены — доборный: от перемычки 2,4 м до плиты, 0,3 м высотой (панель режется по высоте). */
-  const wallDef = surfaces.wall;
-  wallDef.sy = new Float32Array(wallDef.slots.length).fill(1);
-  for (let c = 0; c < wallDef.cols; c++) {
-    const i = 3 * wallDef.cols + c;
-    wallDef.slots[i].y = 2.55;
-    wallDef.sy[i] = 0.3 / 0.8;
-  }
+  /* --- Монтаж по инструкции: стена (каркасная система) и потолок (бескаркасная) --- */
+  const install = buildInstall(kit, group, { filmMat });
 
   return {
     id: "bedroom",
@@ -377,8 +351,9 @@ export async function buildBedroom(kit) {
     background: "#161615",
     exposure: 1.0,
     env: 0.3,
-    surfaces,
-    xrayTargets: [drywall, film, art, frame],
+    surfaces: {},
+    install,
+    xrayTargets: [drywall, film, art, frame, ...install.targets],
     xray: {
       set(v) {
         const e = v * v * (3 - 2 * v);
@@ -387,7 +362,13 @@ export async function buildBedroom(kit) {
           m.depthWrite = e < 0.02 && m.blending !== THREE.AdditiveBlending;
         });
         spots.visible = art.visible = frame.visible = e < 0.99;
-        meshes.metal.visible = e > 0.002;
+        drywall.visible = e < 0.999;
+        install.group.visible = e > 0.002;
+        install.xray = e;
+        filmMat.opacity = 1 - e + e * install.film;
+        filmMat.depthWrite = e < 0.02;
+        film.visible = filmMat.opacity > 0.004;
+        xlight.intensity = 1.3 * e;
       }
     },
     lights: {
@@ -523,13 +504,41 @@ function rugTexture(size) {
 }
 
 function skyTexture() {
-  const [c, ctx] = mk(64, 256);
-  const g = ctx.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0, "#cfdde8");
-  g.addColorStop(0.6, "#e9eef0");
-  g.addColorStop(1, "#f4efe6");
+  /* Вечер: глубокий синий сверху, тёплая полоса у горизонта, силуэты домов с редкими окнами и деревья. */
+  const [c, ctx] = mk(512, 512);
+  const g = ctx.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0, "#1b2747");
+  g.addColorStop(0.45, "#3d4a78");
+  g.addColorStop(0.72, "#b5677a");
+  g.addColorStop(0.86, "#f0a067");
+  g.addColorStop(1, "#f6c58a");
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 256);
+  ctx.fillRect(0, 0, 512, 512);
+  const r = rng(31);
+  let x = -10;
+  while (x < 520) {
+    const w = 30 + r() * 60;
+    const h = 60 + r() * 150;
+    ctx.fillStyle = r() > 0.5 ? "#1a1822" : "#221f2a";
+    ctx.fillRect(x, 512 - h, w, h);
+    for (let wy = 512 - h + 8; wy < 500; wy += 12) {
+      for (let wx = x + 5; wx < x + w - 6; wx += 10) {
+        if (r() > 0.8) {
+          ctx.fillStyle = r() > 0.3 ? "rgba(255,196,120,0.9)" : "rgba(255,236,200,0.8)";
+          ctx.fillRect(wx, wy, 4, 5);
+        }
+      }
+    }
+    x += w + 4 + r() * 10;
+  }
+  ctx.fillStyle = "#121117";
+  for (let i = 0; i < 9; i++) {
+    const tx = r() * 512;
+    const tr = 18 + r() * 26;
+    ctx.beginPath();
+    ctx.arc(tx, 512 - tr * 0.6, tr, 0, Math.PI * 2);
+    ctx.fill();
+  }
   return canvasTex(c, false);
 }
 
@@ -565,4 +574,344 @@ function artTexture() {
   ctx.bezierCurveTo(160, 120, 300, 260, 460, 110);
   ctx.stroke();
   return canvasTex(c, false);
+}
+
+/* ---------------- Монтаж ---------------- */
+/* Шаги стены (стр. 4 инструкции) и потолка (стр. 2). Состояние — чистая функция времени: seek(t) рисует любой момент. */
+const WALL_STEPS = [
+  { t0: 0, t1: 3.0, text: "1. Панели на стену" },
+  { t0: 3.2, t1: 4.3, text: "2. Направляющий профиль" },
+  { t0: 4.5, t1: 5.6, text: "3. Разметка стоек" },
+  { t0: 5.8, t1: 6.9, text: "4. Отверстия под подвесы" },
+  { t0: 7.1, t1: 9.6, text: "5. Подвесы и стойки" },
+  { t0: 9.8, t1: 11.6, text: "6. Гипсокартон" }
+];
+const WALL_END = 11.8;
+const CEIL_STEPS = [
+  { t0: 0, t1: 3.4, text: "Панели на потолок" },
+  { t0: 3.6, t1: 4.6, text: "Натяжное полотно" }
+];
+const CEIL_END = 4.8;
+const STUDS = [-1.5, -0.9, -0.3, 0.3, 0.9, 1.5];
+
+function clamp01(v) {
+  return v < 0 ? 0 : v > 1 ? 1 : v;
+}
+function ease(v) {
+  const t = clamp01(v);
+  return 1 - Math.pow(1 - t, 3);
+}
+
+function buildInstall(kit, parent, { filmMat }) {
+  const group = new THREE.Group();
+  group.visible = false;
+  parent.add(group);
+  const { mobile } = kit;
+  kit.renderer.localClippingEnabled = true;
+
+  /* Панель: модель 600 × 800 × 57 повёрнута на бок и приведена к 750 × 550 × 50. Края, что выходят за стену, отрезаются плоскостями. */
+  const geo = kit.panelGeo;
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox;
+  const gs = new THREE.Vector3(PH / (bb.max.x - bb.min.x), PW / (bb.max.y - bb.min.y), PANEL_T / (bb.max.z - bb.min.z));
+  const mkMat = (base, planes) => {
+    const m = base.clone();
+    m.color.set("#5a5e64");
+    m.roughness = 0.62;
+    m.envMapIntensity = 0.5;
+    m.clippingPlanes = planes;
+    return m;
+  };
+  const wallMat = mkMat(kit.panelMat, [new THREE.Plane(new THREE.Vector3(-1, 0, 0), R.x1), new THREE.Plane(new THREE.Vector3(0, -1, 0), R.slab)]);
+  const ceilPlanes = [new THREE.Plane(new THREE.Vector3(-1, 0, 0), R.x1), new THREE.Plane(new THREE.Vector3(0, 0, -1), R.z1)];
+  const ceilMat = mkMat(mobile ? kit.panelFlatMat : kit.panelMat, ceilPlanes);
+  const ceilGeo = mobile ? kit.flatGeo : geo;
+  const gsC = mobile ? new THREE.Vector3(PH / 0.6, PW / 0.8, 1) : gs;
+
+  const dummy = new THREE.Object3D();
+  const qWall = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1)));
+  const qCeil = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, -1, 0)));
+  const qTilt = new THREE.Quaternion();
+  const eul = new THREE.Euler();
+
+  /* Раскладка: ряды от пола (стена) и от стены за изголовьем (потолок), полные панели, последние в ряду — подрезка. */
+  const wallSlots = [];
+  for (let r = 0; r * PH < R.slab - 0.001; r++) {
+    for (let c = 0; c * PW < R.x1 - R.x0 - 0.001; c++) wallSlots.push(new THREE.Vector3(R.x0 + PW * (c + 0.5), PH * (r + 0.5), BACK_Z + 0.0005));
+  }
+  const ceilSlots = [];
+  for (let r = 0; r * PH < R.z1 - R.z0 - 0.001; r++) {
+    for (let c = 0; c * PW < R.x1 - R.x0 - 0.001; c++) ceilSlots.push(new THREE.Vector3(R.x0 + PW * (c + 0.5), R.slab - 0.0005, R.z0 + PH * (r + 0.5)));
+  }
+  const wallPanels = new THREE.InstancedMesh(geo, wallMat, wallSlots.length);
+  const ceilPanels = new THREE.InstancedMesh(ceilGeo, ceilMat, ceilSlots.length);
+  wallPanels.frustumCulled = ceilPanels.frustumCulled = false;
+  group.add(wallPanels, ceilPanels);
+
+  /* Тарельчатые дюбели: на стене 3 на панель, на потолке 2 на одной линии. Только те, что попадают на стену. */
+  const inside = (x, y, z) => x < R.x1 - 0.05 && y < R.slab - 0.04 && z < R.z1 - 0.05;
+  const wallDowels = [];
+  wallSlots.forEach((s, k) => [[-0.24, 0.13], [0.24, 0.13], [0, -0.14]].forEach(([dx, dy]) => {
+    if (inside(s.x + dx, s.y + dy, R.z0)) wallDowels.push({ k, p: new THREE.Vector3(s.x + dx, s.y + dy, BACK_Z + PANEL_T + 0.001) });
+  }));
+  const ceilDowels = [];
+  ceilSlots.forEach((s, k) => [[-0.22, 0.1], [0.22, 0.1]].forEach(([dx, dz]) => {
+    if (inside(s.x + dx, 0, s.z + dz)) ceilDowels.push({ k, p: new THREE.Vector3(s.x + dx, R.slab - PANEL_T - 0.001, s.z + dz) });
+  }));
+  const dowelMat = new THREE.MeshStandardMaterial({ color: "#e9e7e2", roughness: 0.6 });
+  const dGeoW = new THREE.CylinderGeometry(0.03, 0.03, 0.006, 20);
+  dGeoW.rotateX(Math.PI / 2);
+  const dGeoC = new THREE.CylinderGeometry(0.03, 0.03, 0.006, 20);
+  const wallDowelMesh = new THREE.InstancedMesh(dGeoW, dowelMat, wallDowels.length);
+  const ceilDowelMesh = new THREE.InstancedMesh(dGeoC, dowelMat, ceilDowels.length);
+  wallDowelMesh.frustumCulled = ceilDowelMesh.frustumCulled = false;
+  group.add(wallDowelMesh, ceilDowelMesh);
+
+  /* Точки подвесов: на линиях стоек, по высоте шаг ≤ 500 мм; если попадают на дюбель — смещаем. */
+  const hangers = [];
+  STUDS.forEach((x) => [0.3, 0.75, 1.2, 1.65, 2.1, 2.5].forEach((y0) => {
+    let y = y0;
+    for (const dy of [0, 0.09, -0.09, 0.16, -0.16]) {
+      y = y0 + dy;
+      if (!wallDowels.some((d) => Math.abs(d.p.x - x) < 0.09 && Math.abs(d.p.y - y) < 0.12)) break;
+    }
+    hangers.push(new THREE.Vector3(x, y, 0));
+  }));
+
+  const metal = new THREE.MeshStandardMaterial({ color: "#c3c8cd", roughness: 0.38, metalness: 0.7, envMapIntensity: 1 });
+  const front = BACK_Z + PANEL_T;
+  /* Направляющий профиль ПП 27×28 по периметру. */
+  const guides = [
+    [R.x1 - R.x0, 0.027, 0.028, 0, 0.0135],
+    [R.x1 - R.x0, 0.027, 0.028, 0, R.slab - 0.0135],
+    [0.027, R.slab - 0.054, 0.028, R.x0 + 0.0135, R.slab / 2],
+    [0.027, R.slab - 0.054, 0.028, R.x1 - 0.0135, R.slab / 2]
+  ].map(([w, h, d, x, y]) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), metal);
+    m.position.set(x, y, front + d / 2);
+    group.add(m);
+    return m;
+  });
+  /* Разметка: лазерные линии стоек и крестики точек подвесов. */
+  const laser = new THREE.MeshBasicMaterial({ color: "#ff4a3d", toneMapped: false, transparent: true, opacity: 0.9 });
+  const lineH = R.slab - 0.06;
+  const lines = STUDS.map((x) => {
+    const g = new THREE.BoxGeometry(0.004, lineH, 0.001);
+    g.translate(0, -lineH / 2, 0);
+    const m = new THREE.Mesh(g, laser);
+    m.position.set(x, R.slab - 0.03, front + 0.004);
+    group.add(m);
+    return m;
+  });
+  const crossGeo = mergeGeometries([new THREE.BoxGeometry(0.07, 0.005, 0.001), new THREE.BoxGeometry(0.005, 0.07, 0.001)]);
+  const crosses = new THREE.InstancedMesh(crossGeo, laser, hangers.length);
+  /* Отверстия Ø100 в панелях под подвесы. */
+  const holeGeo = new THREE.CircleGeometry(0.05, 28);
+  const holes = new THREE.InstancedMesh(holeGeo, new THREE.MeshStandardMaterial({ color: "#26241f", roughness: 1 }), hangers.length);
+  /* Прямой подвес: площадка в отверстии и две «лапки» по бокам стойки. */
+  const hgParts = [new THREE.BoxGeometry(0.056, 0.13, 0.002)];
+  hgParts[0].translate(0, 0, 0.0025);
+  [-1, 1].forEach((sx) => {
+    const a = new THREE.BoxGeometry(0.0016, 0.13, 0.026);
+    a.translate(sx * 0.0309, 0, 0.0145);
+    hgParts.push(a);
+  });
+  const hangerMesh = new THREE.InstancedMesh(mergeGeometries(hgParts), metal, hangers.length);
+  [crosses, holes, hangerMesh].forEach((m) => {
+    m.frustumCulled = false;
+    group.add(m);
+  });
+  /* Стоечные профили ПС 60×27, шаг 600. */
+  const studH = R.slab - 0.06;
+  const studs = STUDS.map((x) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.06, studH, STUD_T), metal);
+    m.position.set(x, R.slab / 2, front + STUD_T / 2);
+    group.add(m);
+    return m;
+  });
+  /* Гипсокартон 1200 мм, стыки на стойках, саморезы по стойкам. */
+  const gypsum = new THREE.MeshStandardMaterial({ color: "#dcd9d2", roughness: 0.92, envMapIntensity: 0.3 });
+  const sheetZ = R.z0 - 0.0015 - 0.00575;
+  const edges = [R.x0, -0.9, 0.3, 1.5, R.x1];
+  const sheets = [];
+  for (let i = 0; i < edges.length - 1; i++) {
+    const w = edges[i + 1] - edges[i] - 0.003;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, R.slab - 0.01, 0.0115), gypsum);
+    m.position.set((edges[i] + edges[i + 1]) / 2, R.slab / 2, sheetZ);
+    m.userData.x = m.position.x;
+    group.add(m);
+    sheets.push(m);
+  }
+  const screwPts = [];
+  [R.x0 + 0.03, ...STUDS, R.x1 - 0.03].forEach((x) => {
+    for (let y = 0.15; y < R.slab - 0.05; y += 0.3) screwPts.push([x, y]);
+  });
+  const screwGeo = new THREE.CircleGeometry(0.004, 10);
+  const screws = new THREE.InstancedMesh(screwGeo, new THREE.MeshBasicMaterial({ color: "#9a968e" }), screwPts.length);
+  screws.frustumCulled = false;
+  group.add(screws);
+
+  /* --- Состояние по времени --- */
+  const set = (mesh, i, pos, quat, sx, sy, sz) => {
+    dummy.position.copy(pos);
+    dummy.quaternion.copy(quat);
+    dummy.scale.set(sx, sy, sz);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(i, dummy.matrix);
+  };
+  const tmp = new THREE.Vector3();
+  const hide = 0.00001;
+  /* Панели: летят из комнаты по нормали и встают на место по очереди. */
+  function layPanels(mesh, slots, q, n, scale, t, span, tilt) {
+    const each = 0.6;
+    const stagger = (span - each) / Math.max(1, slots.length - 1);
+    const prog = [];
+    slots.forEach((s, k) => {
+      const p = ease((t - k * stagger) / each);
+      prog.push(p);
+      const lift = 1 - p;
+      tmp.copy(s).addScaledVector(n, 0.5 * lift);
+      qTilt.copy(q).multiply(new THREE.Quaternion().setFromEuler(eul.set(tilt * 0.25 * lift, 0, 0)));
+      const k2 = p <= 0 ? hide : 0.85 + 0.15 * p;
+      set(mesh, k, tmp, qTilt, scale.x * k2, scale.y * k2, scale.z * k2);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    return { prog, stagger, each };
+  }
+  const nWall = new THREE.Vector3(0, 0, 1);
+  const nCeil = new THREE.Vector3(0, -1, 0);
+  const qId = new THREE.Quaternion();
+  const qFaceZ = new THREE.Quaternion();
+  function dowels(mesh, list, t, lay) {
+    list.forEach((d, i) => {
+      const p = ease((t - (d.k * lay.stagger + lay.each)) / 0.2);
+      set(mesh, i, d.p, qId, p || hide, p || hide, p || hide);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+  const sub = (t, st) => clamp01((t - st.t0) / (st.t1 - st.t0));
+  const pop = (t, st, i, n) => ease((sub(t, st) * (n + 3) - i) / 3);
+
+  function applyWall(t) {
+    const S = WALL_STEPS;
+    const lay = layPanels(wallPanels, wallSlots, qWall, nWall, gs, t, S[0].t1 - S[0].t0, -1);
+    dowels(wallDowelMesh, wallDowels, t, lay);
+    const g2 = sub(t, S[1]);
+    guides.forEach((m, i) => {
+      const p = ease(g2 * 1.6 - i * 0.2);
+      m.visible = p > 0;
+      if (i < 2) m.scale.set(p || hide, 1, 1);
+      else m.scale.set(1, p || hide, 1);
+    });
+    const g3 = sub(t, S[2]);
+    lines.forEach((m, i) => {
+      const p = ease(g3 * 1.5 - i * 0.08);
+      m.visible = p > 0 && t < S[5].t1;
+      m.scale.y = p || hide;
+    });
+    laser.opacity = 0.9 * (1 - clamp01((t - S[4].t1) / 0.6));
+    hangers.forEach((h, i) => {
+      const pc = pop(t, S[2], i, hangers.length);
+      tmp.set(h.x, h.y, front + 0.0042);
+      set(crosses, i, tmp, qId, pc || hide, pc || hide, 1);
+      const ph = pop(t, S[3], i, hangers.length);
+      tmp.set(h.x, h.y, front + 0.0016);
+      set(holes, i, tmp, qId, ph || hide, ph || hide, 1);
+      const pg = ease((sub(t, S[4]) * 2.2 * (hangers.length + 3) - i) / 3);
+      tmp.set(h.x, h.y, front + 0.0005 + 0.25 * (1 - pg));
+      set(hangerMesh, i, tmp, qId, pg ? 1 : hide, pg ? 1 : hide, pg ? 1 : hide);
+    });
+    crosses.visible = t < S[5].t1;
+    crosses.instanceMatrix.needsUpdate = holes.instanceMatrix.needsUpdate = hangerMesh.instanceMatrix.needsUpdate = true;
+    const g5 = clamp01((sub(t, S[4]) - 0.45) / 0.55);
+    studs.forEach((m, i) => {
+      const p = ease(g5 * 1.6 - i * 0.1);
+      m.visible = p > 0;
+      m.position.z = front + STUD_T / 2 + 0.6 * (1 - p);
+    });
+    const g6 = sub(t, S[5]);
+    sheets.forEach((m, i) => {
+      const p = ease(g6 * 1.7 - i * 0.2);
+      m.visible = p > 0;
+      m.position.z = sheetZ + 0.7 * (1 - p);
+    });
+    const ps = clamp01((g6 - 0.7) / 0.3);
+    screwPts.forEach(([x, y], i) => {
+      tmp.set(x, y, R.z0 - 0.0015 + 0.0004);
+      const v = ps * screwPts.length > i ? 1 : hide;
+      set(screws, i, tmp, qId, v, v, 1);
+    });
+    screws.instanceMatrix.needsUpdate = true;
+  }
+  void qFaceZ;
+  function applyCeil(t) {
+    const S = CEIL_STEPS;
+    const lay = layPanels(ceilPanels, ceilSlots, qCeil, nCeil, gsC, t, S[0].t1 - S[0].t0, 1);
+    dowels(ceilDowelMesh, ceilDowels, t, lay);
+    api.film = 0.55 * ease(sub(t, S[1]));
+  }
+  function captionAt(steps, t) {
+    let text = "";
+    steps.forEach((st) => {
+      if (t >= st.t0 - 0.05) text = st.text;
+    });
+    return text;
+  }
+
+  const api = {
+    group,
+    targets: [...sheets],
+    film: 0,
+    xray: 0,
+    mode: "wall",
+    t: 0,
+    playing: false,
+    caption: "",
+    onCaption: null,
+    start(mode) {
+      api.mode = mode;
+      api.t = kit.reduce ? (mode === "wall" ? WALL_END : CEIL_END) : 0;
+      api.playing = true;
+      /* Вторая поверхность — сразу в готовом виде; полотно в режиме стены не мешает. */
+      if (mode === "wall") {
+        applyCeil(CEIL_STEPS[0].t1 + 0.2);
+        api.film = 0;
+      } else applyWall(WALL_END);
+      api.apply();
+    },
+    apply() {
+      if (api.mode === "wall") applyWall(api.t);
+      else applyCeil(api.t);
+      const text = captionAt(api.mode === "wall" ? WALL_STEPS : CEIL_STEPS, api.t);
+      filmMat.opacity = 1 - api.xray + api.xray * api.film;
+      if (text !== api.caption) {
+        api.caption = text;
+        if (api.onCaption) api.onCaption(text);
+      }
+    },
+    tick(dt) {
+      if (!api.playing) return false;
+      api.t += dt;
+      const end = api.mode === "wall" ? WALL_END : CEIL_END;
+      if (api.t >= end) {
+        api.t = end;
+        api.playing = false;
+      }
+      api.apply();
+      return true;
+    },
+    /* Для автотестов и скриншотов: показать момент t без анимации. */
+    seek(mode, t) {
+      api.start(mode);
+      api.playing = false;
+      api.t = t;
+      api.apply();
+    },
+    stepEnd(mode, i) {
+      return (mode === "wall" ? WALL_STEPS : CEIL_STEPS)[i].t1;
+    }
+  };
+  api.start("wall");
+  api.playing = false;
+  return api;
 }
