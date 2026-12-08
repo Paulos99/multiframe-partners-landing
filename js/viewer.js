@@ -1,5 +1,6 @@
 /* TEST: тестовый 3D-блок. Не часть презентации.
-   Два пространства: переговорная (сразу) и лобби отеля (js/lobby.js, грузится при первом выборе).
+   Три пространства: переговорная (сразу), лобби отеля (js/lobby.js) и спальня (js/bedroom.js) — грузятся при первом выборе.
+   В спальне панели спрятаны под отделкой: кнопка «Без отделки» или касание стены/потолка делает отделку прозрачной.
    В каждом панели StP MultiFRAME смонтированы и на стене, и на потолке одновременно. Кнопки «Стена / Потолок»
    подводят камеру к поверхности и заново проигрывают на ней выкладку панелей.
    Одна лёгкая модель на все тайлы: assets/models/panel-lite.glb — 600×800×57 мм, только лицевой рельеф (~8 тыс. треугольников),
@@ -208,7 +209,7 @@ export function mountViewer(host) {
       dummy.quaternion.copy(def.quat);
       q.setFromEuler(eul.set(def.tilt * 0.22 * lift, 0.1 * lift, 0));
       dummy.quaternion.multiply(q);
-      dummy.scale.setScalar(p <= 0 ? 0.0001 : 0.82 + 0.18 * Math.min(1, p * 1.4));
+      dummy.scale.setScalar((p <= 0 ? 0.0001 : 0.82 + 0.18 * Math.min(1, p * 1.4)) * (def.fit || 1));
       dummy.updateMatrix();
       rt.mesh.setMatrixAt(i, dummy.matrix);
     }
@@ -224,11 +225,11 @@ export function mountViewer(host) {
   }
 
   /* Заново проиграть выкладку: панели снимаются в обратном порядке и встают снова. */
-  function replay(rt, fromEmpty) {
+  function replay(rt, fromEmpty, delay = 0) {
     rt.stagger = reduce ? 0 : Math.min(0.085, 2.1 / rt.n);
     rt.outStagger = reduce ? 0 : Math.min(0.03, 0.55 / rt.n);
     rt.phase = fromEmpty ? "in" : "out";
-    rt.clock = 0;
+    rt.clock = reduce ? 0 : -delay;
     rt.dirty = true;
   }
 
@@ -319,6 +320,13 @@ export function mountViewer(host) {
       busy = true;
     }
 
+    if (space && space.xray && Math.abs(xray.value - xray.target) > 0.001) {
+      const step = dt / (reduce ? 0.001 : 0.6);
+      xray.value = xray.target > xray.value ? Math.min(xray.target, xray.value + step) : Math.max(xray.target, xray.value - step);
+      applyXray();
+      busy = true;
+    }
+
     if (spring && !dragging) {
       if (stepSpring(dt)) busy = true;
       else spring = false;
@@ -357,10 +365,48 @@ export function mountViewer(host) {
       panelMat.roughness = 0.62;
       panelMat.envMapIntensity = 0.45;
     }
-    panelMat.color.set(space.id === "lobby" ? "#42454a" : "#3a3c3f");
+    panelMat.color.set(space.id === "lobby" ? "#42454a" : space.id === "bedroom" ? "#4a4d51" : "#3a3c3f");
     panelFlatMat.color.copy(panelMat.color);
     panelFlatMat.roughness = panelMat.roughness;
     panelFlatMat.envMapIntensity = panelMat.envMapIntensity;
+  }
+
+  /* --- Режим «Без отделки» (только у пространств с space.xray) --- */
+  const xray = { value: 0, target: 0 };
+  function applyXray() {
+    if (!space || !space.xray) return;
+    space.xray.set(xray.value);
+    if (space.runtime) for (const rt of Object.values(space.runtime)) rt.mesh.visible = xray.value > 0.01;
+  }
+  /* Выкладка на обеих поверхностях: сначала та, на которую смотрим, потом вторая. */
+  function replayXray(fromEmpty) {
+    const first = space.runtime[mode];
+    const second = space.runtime[mode === "wall" ? "ceiling" : "wall"];
+    const lead = fromEmpty ? 0.45 : 0;
+    replay(first, fromEmpty, lead);
+    replay(second, fromEmpty, lead + (fromEmpty ? 0 : 0.6) + first.n * Math.min(0.085, 2.1 / first.n) * 0.85);
+    host.dataset.sceneSettled = "0";
+  }
+  function setXray(on) {
+    if (!space || !space.xray || !ready) return;
+    xray.target = on ? 1 : 0;
+    host.dataset.sceneXray = on ? "1" : "0";
+    if (on) replayXray(true);
+    syncXrayUi();
+    kick();
+  }
+  function syncXrayUi() {
+    const has = !!(space && space.xray);
+    if (xrayGroup) xrayGroup.hidden = !has;
+    const on = has && xray.target > 0;
+    if (xrayBtn) xrayBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    if (replayBtn) replayBtn.disabled = !on;
+    if (hint) {
+      const touch = window.matchMedia("(hover: none)").matches;
+      hint.textContent = !has ? hintIdle()
+        : on ? (touch ? "Коснитесь ещё раз, чтобы вернуть отделку" : "Нажмите ещё раз, чтобы вернуть отделку")
+        : (touch ? "Коснитесь стены или потолка, чтобы увидеть панели" : "Нажмите на стену или потолок, чтобы увидеть панели");
+    }
   }
 
   function kick() {
@@ -495,6 +541,10 @@ export function mountViewer(host) {
     inOver = false;
     baseR = 0;
     userActive = false;
+    xray.value = xray.target = 0;
+    host.dataset.sceneXray = "0";
+    applyXray();
+    syncXrayUi();
     computeView(mode, 0);
     camera.position.copy(desired.pos);
     controls.target.copy(desired.target);
@@ -521,6 +571,32 @@ export function mountViewer(host) {
   const scope = host.closest(".scene-test") || host;
   const modeButtons = scope.querySelectorAll("[data-mode]");
   const spaceButtons = scope.querySelectorAll("[data-space]");
+  const xrayGroup = scope.querySelector("[data-xray-group]");
+  const xrayBtn = scope.querySelector("[data-xray]");
+  const replayBtn = scope.querySelector("[data-replay]");
+  if (xrayBtn) xrayBtn.addEventListener("click", () => setXray(xray.target === 0));
+  if (replayBtn) replayBtn.addEventListener("click", () => {
+    if (!ready || !space || !space.xray || xray.target === 0) return;
+    replayXray(false);
+    kick();
+  });
+  /* Касание стены или потолка (без перетаскивания) переключает режим. */
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  let downAt = null;
+  canvas.addEventListener("pointerdown", (e) => { downAt = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  canvas.addEventListener("pointerup", (e) => {
+    if (!downAt || !space || !space.xrayTargets || !ready || switching) return;
+    const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
+    const long = performance.now() - downAt.t > 600;
+    downAt = null;
+    if (moved > 8 || long) return;
+    const rect = canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObjects(space.group.children, false)[0];
+    if (hit && space.xrayTargets.includes(hit.object)) setXray(xray.target === 0);
+  });
 
   /* Кнопка поверхности: камера подлетает к ней, панели на ней заново выкладываются. */
   modeButtons.forEach((button) => {
@@ -534,7 +610,8 @@ export function mountViewer(host) {
       spring = false;
       window.clearTimeout(idleTimer);
       lightMix.target = mode === "ceiling" ? 1 : 0;
-      replay(space.runtime[mode], false);
+      /* В спальне под отделкой панелей не видно — выкладку показываем только в режиме «Без отделки». */
+      if (!space.xray || xray.target > 0) replay(space.runtime[mode], false);
       host.dataset.sceneSettled = "0";
       kick();
     });
@@ -545,8 +622,12 @@ export function mountViewer(host) {
   const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
   function loadSpace(id) {
     if (spaces[id]) return Promise.resolve(spaces[id]);
-    if (id !== "lobby") return Promise.reject(new Error("unknown space " + id));
-    return import("./lobby.js").then((mod) => mod.buildLobby(kit)).then((sp) => {
+    const builders = {
+      lobby: () => import("./lobby.js").then((mod) => mod.buildLobby(kit)),
+      bedroom: () => import("./bedroom.js?v=bedroom1").then((mod) => mod.buildBedroom(kit))
+    };
+    if (!builders[id]) return Promise.reject(new Error("unknown space " + id));
+    return builders[id]().then((sp) => {
       sp.group.visible = false;
       scene.add(sp.group);
       attachSurfaces(sp);

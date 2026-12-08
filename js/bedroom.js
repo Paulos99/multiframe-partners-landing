@@ -1,0 +1,547 @@
+/* TEST: спальня для 3D-просмотра. Грузится только при первом выборе «Спальня».
+   Обычная спальня: двуспальная кровать, две тумбочки с лампами, окно со шторами, ковёр.
+   Всё процедурно, размеры в метрах. Комната x −2,1…2,1, z −2,0…2,8; плита перекрытия 2,7 м, натяжное полотно 2,6 м.
+   Панели StP MultiFRAME: (а) на перекрытии над натяжным полотном; (б) внутри каркасной стены за изголовьем —
+   металлический каркас с шагом 600 мм, панели в ячейках, сверху гипсокартон.
+   Режим «Без отделки»: гипсокартон и полотно становятся прозрачными, панели заново выкладываются по одной. */
+
+import * as THREE from "three";
+import { mergeGeometries } from "../assets/vendor/three/addons/utils/BufferGeometryUtils.js";
+import { gridSurface, ensureNonIndexedCompat, roundedRect, rng, contactGeo, contactMesh } from "./viewer.js";
+
+const R = { x0: -2.1, x1: 2.1, z0: -2.0, z1: 2.8, slab: 2.7, film: 2.6 };
+/* Каркасная стена: гипсокартон 12,5 мм на z0, стойки 50×75 мм, за ними — несущая стена. */
+const DRY = 0.0125;
+const STUD_D = 0.075;
+const BACK_Z = R.z0 - DRY - STUD_D;
+const WIN = { z0: -0.5, z1: 0.9, y0: 0.85, y1: 2.3, depth: 0.22 };
+const BED = { w: 1.6, l: 2.0, top: 0.58 };
+const STAND = { x: 1.205, z: R.z0 + 0.21, w: 0.45, d: 0.4, h: 0.52 };
+
+export async function buildBedroom(kit) {
+  const { mobile } = kit;
+  const group = new THREE.Group();
+  const tex = mobile ? 512 : 1024;
+
+  const fabric = (seed, rep) => {
+    const t = fabricTexture(mobile ? 128 : 256, seed);
+    t.repeat.set(rep, rep);
+    return t;
+  };
+  const mats = {
+    floor: new THREE.MeshStandardMaterial({ color: "#ffffff", map: plankTexture(tex), roughness: 0.55, envMapIntensity: 0.5 }),
+    paint: new THREE.MeshStandardMaterial({ color: "#e7e1d7", roughness: 0.92, envMapIntensity: 0.35 }),
+    concrete: new THREE.MeshStandardMaterial({ color: "#8f8b85", map: fabric(5, 3), roughness: 0.95 }),
+    metal: new THREE.MeshStandardMaterial({ color: "#bfc4c9", roughness: 0.42, metalness: 0.65, envMapIntensity: 0.9 }),
+    white: new THREE.MeshStandardMaterial({ color: "#f2efe9", roughness: 0.5, envMapIntensity: 0.6 }),
+    oak: new THREE.MeshStandardMaterial({ color: "#d9c3a5", map: plankTexture(mobile ? 256 : 512, true), roughness: 0.6, envMapIntensity: 0.5 }),
+    upholstery: new THREE.MeshStandardMaterial({ color: "#7d766d", map: fabric(2, 6), roughness: 1, envMapIntensity: 0.4 }),
+    sheet: new THREE.MeshStandardMaterial({ color: "#f4f2ee", map: fabric(3, 5), roughness: 0.95, envMapIntensity: 0.5 }),
+    duvet: new THREE.MeshStandardMaterial({ color: "#ebe5da", map: fabric(4, 5), roughness: 0.97, envMapIntensity: 0.5 }),
+    green: new THREE.MeshStandardMaterial({ color: "#41594f", map: fabric(6, 7), roughness: 1, envMapIntensity: 0.4 }),
+    rug: new THREE.MeshStandardMaterial({ color: "#ffffff", map: rugTexture(mobile ? 256 : 512), roughness: 1, envMapIntensity: 0.3 }),
+    black: new THREE.MeshStandardMaterial({ color: "#1c1c1b", roughness: 0.45, metalness: 0.5 }),
+    ceramic: new THREE.MeshStandardMaterial({ color: "#d8d0c3", roughness: 0.35, envMapIntensity: 0.8 }),
+    shade: new THREE.MeshStandardMaterial({ color: "#efe5d3", emissive: "#ffc98c", emissiveIntensity: 0.55, roughness: 0.9, side: THREE.DoubleSide }),
+    curtain: new THREE.MeshStandardMaterial({ color: "#e6dfd2", map: fabric(8, 6), roughness: 1, side: THREE.DoubleSide, envMapIntensity: 0.4 }),
+    sky: new THREE.MeshBasicMaterial({ map: skyTexture(), toneMapped: false })
+  };
+
+  const buckets = {};
+  const put = (key, geo) => (buckets[key] = buckets[key] || []).push(ensureNonIndexedCompat(geo));
+  const box = (key, w, h, d, x, y, z) => {
+    const g = new THREE.BoxGeometry(w, h, d);
+    g.translate(x, y, z);
+    put(key, g);
+  };
+  const soft = (key, w, h, d, r, x, y, z, rx = 0) => {
+    const g = softBox(w, h, d, r);
+    if (rx) g.rotateX(rx);
+    g.translate(x, y, z);
+    put(key, g);
+  };
+  const contacts = [];
+
+  /* --- Пол, стены, перекрытие --- */
+  const W = R.x1 - R.x0;
+  const D = R.z1 - BACK_Z;
+  const floor = new THREE.PlaneGeometry(W, D);
+  floor.rotateX(-Math.PI / 2);
+  floor.translate(0, 0, (R.z1 + BACK_Z) / 2);
+  mats.floor.map.repeat.set(W / 1.2, D / 1.08);
+  put("floor", floor);
+
+  const left = new THREE.PlaneGeometry(D, R.slab);
+  left.rotateY(Math.PI / 2);
+  left.translate(R.x0, R.slab / 2, (R.z1 + BACK_Z) / 2);
+  put("paint", left);
+  const back = new THREE.PlaneGeometry(W, R.slab);
+  back.rotateY(Math.PI);
+  back.translate(0, R.slab / 2, R.z1);
+  put("paint", back);
+  /* Правая стена с оконным проёмом. Форма в координатах (z, y). */
+  const rs = new THREE.Shape();
+  rs.moveTo(BACK_Z, 0);
+  rs.lineTo(R.z1, 0);
+  rs.lineTo(R.z1, R.slab);
+  rs.lineTo(BACK_Z, R.slab);
+  rs.closePath();
+  const hole = new THREE.Path();
+  hole.moveTo(WIN.z0, WIN.y0);
+  hole.lineTo(WIN.z0, WIN.y1);
+  hole.lineTo(WIN.z1, WIN.y1);
+  hole.lineTo(WIN.z1, WIN.y0);
+  hole.closePath();
+  rs.holes.push(hole);
+  const right = new THREE.ShapeGeometry(rs);
+  right.rotateY(-Math.PI / 2);
+  right.translate(R.x1, 0, 0);
+  put("paint", right);
+  /* Откосы. */
+  const wd = WIN.depth;
+  const revTop = new THREE.PlaneGeometry(wd, WIN.z1 - WIN.z0);
+  revTop.rotateX(Math.PI / 2);
+  revTop.translate(R.x1 + wd / 2, WIN.y1, (WIN.z0 + WIN.z1) / 2);
+  put("paint", revTop);
+  [[WIN.z0, 0], [WIN.z1, Math.PI]].forEach(([z, ry]) => {
+    const g = new THREE.PlaneGeometry(wd, WIN.y1 - WIN.y0);
+    g.rotateY(ry);
+    g.translate(R.x1 + wd / 2, (WIN.y0 + WIN.y1) / 2, z);
+    put("paint", g);
+  });
+  /* Рама, импост, подоконник, «небо» за стеклом. */
+  const fx = R.x1 + 0.12;
+  const fw = WIN.z1 - WIN.z0;
+  const fh = WIN.y1 - WIN.y0;
+  const fz = (WIN.z0 + WIN.z1) / 2;
+  const fy = (WIN.y0 + WIN.y1) / 2;
+  const pr = 0.065;
+  box("white", 0.07, pr, fw, fx, WIN.y1 - pr / 2, fz);
+  box("white", 0.07, pr, fw, fx, WIN.y0 + pr / 2, fz);
+  box("white", 0.07, fh - 2 * pr, pr, fx, fy, WIN.z0 + pr / 2);
+  box("white", 0.07, fh - 2 * pr, pr, fx, fy, WIN.z1 - pr / 2);
+  box("white", 0.07, fh - 2 * pr, 0.08, fx, fy, fz);
+  box("white", 0.045, 0.025, fw - 2 * pr, fx - 0.005, WIN.y0 + 0.42, fz);
+  box("white", 0.27, 0.025, fw + 0.12, R.x1 + 0.02 - 0.065 + 0.0, WIN.y0 - 0.0125, fz);
+  const sky = new THREE.PlaneGeometry(fw, fh);
+  sky.rotateY(-Math.PI / 2);
+  sky.translate(fx + 0.03, fy, fz);
+  put("sky", sky);
+  /* Шторы: волна по ширине, висят от полотна до пола. */
+  [[WIN.z0 - 0.24, 0.46], [WIN.z1 + 0.24, 0.46]].forEach(([zc, cw], k) => {
+    const g = new THREE.PlaneGeometry(cw, R.film - 0.04, 28, 1);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin((p.getX(i) / cw) * Math.PI * 7 + k) * 0.028);
+    g.computeVertexNormals();
+    g.rotateY(-Math.PI / 2);
+    g.translate(R.x1 - 0.09, (R.film - 0.04) / 2 + 0.015, zc);
+    put("curtain", g);
+  });
+
+  /* Перекрытие и несущая стена за каркасом. */
+  const slab = new THREE.PlaneGeometry(W, D);
+  slab.rotateX(Math.PI / 2);
+  slab.translate(0, R.slab, (R.z1 + BACK_Z) / 2);
+  put("concrete", slab);
+  const masonry = new THREE.PlaneGeometry(W, R.slab);
+  masonry.translate(0, R.slab / 2, BACK_Z);
+  put("concrete", masonry);
+
+  /* --- Каркас стены: стойки через 600 мм, перемычки на 0,8 / 1,6 / 2,4 м --- */
+  const sz = R.z0 - DRY - STUD_D / 2;
+  for (let i = 1; i < 7; i++) box("metal", 0.05, R.slab, STUD_D, R.x0 + i * 0.6, R.slab / 2, sz);
+  box("metal", 0.026, R.slab, STUD_D, R.x0 + 0.013, R.slab / 2, sz);
+  box("metal", 0.026, R.slab, STUD_D, R.x1 - 0.013, R.slab / 2, sz);
+  box("metal", W, 0.035, STUD_D + 0.003, 0, 0.0175, sz);
+  box("metal", W, 0.035, STUD_D + 0.003, 0, R.slab - 0.0175, sz);
+  [0.8, 1.6, 2.4].forEach((y) => box("metal", W - 0.06, 0.05, STUD_D - 0.004, 0, y, sz));
+
+  /* --- Плинтус (кроме каркасной стены — у неё свой ниже) --- */
+  box("white", 0.014, 0.07, D - 0.01, R.x0 + 0.007, 0.035, (R.z1 + R.z0) / 2);
+  box("white", W, 0.07, 0.014, 0, 0.035, R.z1 - 0.007);
+  box("white", 0.014, 0.07, R.z1 - WIN.z1, R.x1 - 0.007, 0.035, (R.z1 + WIN.z1) / 2);
+  box("white", 0.014, 0.07, WIN.z0 - R.z0, R.x1 - 0.007, 0.035, (WIN.z0 + R.z0) / 2);
+  box("white", 0.014, 0.07, WIN.z1 - WIN.z0, R.x1 - 0.007, 0.035, fz);
+  box("white", W - 0.03, 0.07, 0.014, 0, 0.035, R.z0 + 0.007);
+
+  /* --- Ковёр --- */
+  soft("rug", 2.7, 0.012, 2.1, 0.005, 0, 0.006, -0.2);
+
+  /* --- Кровать --- */
+  const bedZ = R.z0 + 0.095 + BED.l / 2;
+  const legY = 0.08;
+  soft("upholstery", BED.w + 0.16, 0.28, BED.l + 0.04, 0.03, 0, legY + 0.14, bedZ + 0.01);
+  [-1, 1].forEach((sx) => [-1, 1].forEach((sz2) => {
+    const g = new THREE.CylinderGeometry(0.022, 0.018, legY, 12);
+    g.translate(sx * (BED.w / 2 - 0.05), legY / 2, bedZ + sz2 * (BED.l / 2 - 0.1));
+    put("black", g);
+  }));
+  /* Изголовье: пять вертикальных мягких секций. */
+  const hbW = 1.9;
+  const seg = hbW / 5;
+  for (let i = 0; i < 5; i++) {
+    soft("upholstery", seg - 0.008, 1.02, 0.09, 0.04, -hbW / 2 + seg * (i + 0.5), 0.08 + 0.51, R.z0 + 0.047);
+  }
+  /* Матрас и простыня. */
+  soft("sheet", BED.w, 0.22, BED.l, 0.045, 0, 0.36 + 0.11, bedZ);
+  /* Одеяло: откинуто до середины, свисает по бокам и в ногах. */
+  const duvL = 1.13;
+  const duvZ = bedZ + BED.l / 2 + 0.025 - duvL / 2;
+  const duv = drapeGeo(BED.w + 0.08, duvL, 0.24, 0.03, 0.06);
+  duv.translate(0, BED.top + 0.03, duvZ);
+  put("duvet", duv);
+  soft("duvet", BED.w + 0.092, 0.24, 0.03, 0.012, 0, BED.top + 0.03 - 0.12, duvZ + duvL / 2 + 0.017);
+  soft("duvet", BED.w + 0.1, 0.05, 0.3, 0.022, 0, BED.top + 0.055, duvZ - duvL / 2 + 0.13);
+  /* Плед-дорожка в ногах. */
+  const run = drapeGeo(BED.w + 0.14, 0.42, 0.25, 0.02, 0.06);
+  run.translate(0, BED.top + 0.036 + 0.026, duvZ + duvL / 2 - 0.24);
+  put("green", run);
+  /* Подушки и две декоративные. */
+  [-1, 1].forEach((sx) => {
+    soft("sheet", 0.66, 0.15, 0.44, 0.07, sx * 0.38, BED.top + 0.21, R.z0 + 0.27, 1.0);
+    soft("green", 0.42, 0.13, 0.36, 0.06, sx * 0.22, BED.top + 0.19, R.z0 + 0.53, 1.1);
+  });
+  contacts.push(contactGeo(BED.w + 0.6, BED.l + 0.5, 0, bedZ, 0.014));
+
+  /* --- Тумбочки и лампы --- */
+  const lampGlows = [];
+  [-1, 1].forEach((sx) => {
+    const x = sx * STAND.x;
+    soft("oak", STAND.w, STAND.h - 0.12, STAND.d, 0.012, x, 0.12 + (STAND.h - 0.12) / 2, STAND.z);
+    box("black", STAND.w - 0.03, 0.005, 0.004, x, 0.33, STAND.z + STAND.d / 2 + 0.0005);
+    box("black", 0.14, 0.012, 0.018, x, 0.43, STAND.z + STAND.d / 2 + 0.009);
+    [-1, 1].forEach((a) => [-1, 1].forEach((b) => {
+      const g = new THREE.CylinderGeometry(0.011, 0.009, 0.12, 8);
+      g.translate(x + a * (STAND.w / 2 - 0.035), 0.06, STAND.z + b * (STAND.d / 2 - 0.035));
+      put("black", g);
+    }));
+    const base = new THREE.LatheGeometry([
+      new THREE.Vector2(0.0001, 0), new THREE.Vector2(0.05, 0), new THREE.Vector2(0.075, 0.05),
+      new THREE.Vector2(0.07, 0.12), new THREE.Vector2(0.03, 0.2), new THREE.Vector2(0.012, 0.225), new THREE.Vector2(0.0001, 0.225)
+    ], 28);
+    base.translate(x, STAND.h, STAND.z - 0.03);
+    put("ceramic", base);
+    const stem = new THREE.CylinderGeometry(0.006, 0.006, 0.08, 8);
+    stem.translate(x, STAND.h + 0.26, STAND.z - 0.03);
+    put("black", stem);
+    const shade = new THREE.CylinderGeometry(0.1, 0.13, 0.18, 36, 1, true);
+    shade.translate(x, STAND.h + 0.33, STAND.z - 0.03);
+    put("shade", shade);
+    contacts.push(contactGeo(STAND.w + 0.18, STAND.d + 0.16, x, STAND.z, 0.013));
+    lampGlows.push(x);
+  });
+
+  /* --- Склейка по материалам --- */
+  const meshes = {};
+  for (const [key, geos] of Object.entries(buckets)) {
+    const mesh = new THREE.Mesh(mergeGeometries(geos), mats[key]);
+    mesh.matrixAutoUpdate = false;
+    group.add(mesh);
+    meshes[key] = mesh;
+  }
+  /* Каркас под отделкой не рисуем, пока отделка непрозрачная. */
+  meshes.metal.visible = false;
+  group.add(contactMesh(contacts));
+
+  /* --- Отделка, которая становится прозрачной --- */
+  const fades = [];
+  const fade = (mat, min) => {
+    mat.transparent = true;
+    fades.push([mat, mat.opacity, min]);
+    return mat;
+  };
+  const drywallMat = fade(new THREE.MeshStandardMaterial({ color: "#c3c8bd", roughness: 0.9, envMapIntensity: 0.35 }), 0.1);
+  const drywall = new THREE.Mesh(new THREE.PlaneGeometry(W, R.slab), drywallMat);
+  drywall.position.set(0, R.slab / 2, R.z0);
+  drywall.renderOrder = 2;
+  const filmMat = fade(new THREE.MeshStandardMaterial({ color: "#f6f4f0", emissive: "#d9d3c8", emissiveIntensity: 0.32, roughness: 0.55, envMapIntensity: 0.5 }), 0.08);
+  const filmGeo = new THREE.PlaneGeometry(W, R.z1 - R.z0);
+  filmGeo.rotateX(Math.PI / 2);
+  const film = new THREE.Mesh(filmGeo, filmMat);
+  film.position.set(0, R.film, (R.z0 + R.z1) / 2);
+  film.renderOrder = 2;
+  group.add(drywall, film);
+  /* Картина над изголовьем — на гипсокартоне, исчезает вместе с ним. */
+  const frameMat = fade(new THREE.MeshStandardMaterial({ color: "#1d1c1b", roughness: 0.5 }), 0);
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.68, 0.03), frameMat);
+  frame.position.set(0, 1.64, R.z0 + 0.016);
+  const artMat = fade(new THREE.MeshStandardMaterial({ map: artTexture(), roughness: 0.85 }), 0);
+  const art = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 0.58), artMat);
+  art.position.set(0, 1.64, R.z0 + 0.0315);
+  frame.renderOrder = art.renderOrder = 3;
+  group.add(frame, art);
+  /* Точечные светильники в полотне. */
+  const spotMat = fade(new THREE.MeshBasicMaterial({ color: "#fffaf0", toneMapped: false }), 0);
+  const spotGeos = [];
+  [[-1.05, -0.4], [1.05, -0.4], [-1.05, 1.6], [1.05, 1.6]].forEach(([x, z]) => {
+    const g = new THREE.CircleGeometry(0.035, 20);
+    g.rotateX(Math.PI / 2);
+    g.translate(x, R.film - 0.002, z);
+    spotGeos.push(g);
+  });
+  const spots = new THREE.Mesh(mergeGeometries(spotGeos), spotMat);
+  spots.renderOrder = 3;
+  group.add(spots);
+  /* Тёплые пятна света от ламп на стене и на тумбочках. */
+  const glowTex = glowTexture("255,200,140");
+  const wallGlowMat = fade(new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), 0);
+  const topGlowMat = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  lampGlows.forEach((x) => {
+    const wg = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), wallGlowMat);
+    wg.position.set(x, STAND.h + 0.38, R.z0 + 0.003);
+    wg.renderOrder = 4;
+    const tg = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.7), topGlowMat);
+    tg.rotation.x = -Math.PI / 2;
+    tg.position.set(x, STAND.h + 0.002, STAND.z);
+    tg.renderOrder = 4;
+    group.add(wg, tg);
+  });
+  /* Дневной свет из окна на полу. */
+  const sunGeo = new THREE.PlaneGeometry(2.4, 2.0);
+  sunGeo.rotateX(-Math.PI / 2);
+  const sun = new THREE.Mesh(sunGeo, new THREE.MeshBasicMaterial({ map: glowTexture("255,244,226"), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  sun.position.set(R.x1 - 1.0, 0.016, fz);
+  sun.renderOrder = 4;
+  group.add(sun);
+
+  /* --- Свет (без теней) --- */
+  group.add(new THREE.HemisphereLight("#fff3e4", "#6f6254", 0.9));
+  const day = new THREE.DirectionalLight("#fff0dc", 1.7);
+  day.position.set(6, 3.0, 1.2);
+  day.target.position.set(0, 0.8, -0.8);
+  const fill = new THREE.DirectionalLight("#ffe8d0", 0.55);
+  fill.position.set(-0.6, 2.2, 5);
+  fill.target.position.set(0, 1, -2);
+  /* Для потолка: низкий свет снизу вдоль плиты, чтобы читался рельеф. */
+  const graze = new THREE.DirectionalLight("#fff0e0", 0);
+  graze.position.set(-1.2, 0.3, 3.2);
+  graze.target.position.set(0.6, R.slab, -1.2);
+  group.add(day, day.target, fill, fill.target, graze, graze.target);
+  lampGlows.forEach((x) => {
+    const l = new THREE.PointLight("#ffc98a", 2.2, 3.4, 2);
+    l.position.set(x, STAND.h + 0.32, STAND.z - 0.03);
+    group.add(l);
+  });
+
+  /* --- Поверхности с панелями --- */
+  const surfaces = {
+    /* 7 ячеек × 0,6 м на всю ширину, 3 ряда по 0,8 м. Панель чуть меньше ячейки — между ними профиль. */
+    wall: Object.assign(gridSurface({ cols: 7, rows: 3, origin: new THREE.Vector3(0, 1.2, BACK_Z + 0.002), u: new THREE.Vector3(1, 0, 0), v: new THREE.Vector3(0, 1, 0), n: new THREE.Vector3(0, 0, 1), tilt: -1 }), { fit: 0.905, noBacking: true }),
+    /* 7 × 0,6 = 4,2 м по ширине, 6 × 0,8 = 4,8 м по глубине — весь потолок над полотном. */
+    ceiling: Object.assign(gridSurface({ cols: 7, rows: 6, origin: new THREE.Vector3(0, R.slab - 0.002, (R.z0 + R.z1) / 2), u: new THREE.Vector3(1, 0, 0), v: new THREE.Vector3(0, 0, 1), n: new THREE.Vector3(0, -1, 0), tilt: 1, flat: mobile }), { fit: 0.985, noBacking: true })
+  };
+
+  return {
+    id: "bedroom",
+    group,
+    bounds: { x0: R.x0, x1: R.x1, z0: R.z0, z1: R.z1, h: R.film, minY: 0.6, maxY: 2.35, margin: 0.22 },
+    views: {
+      wall: {
+        target: new THREE.Vector3(0.05, 1.2, -1.0),
+        dir: new THREE.Vector3(0.16, 0.26, 1).normalize(),
+        fit: { w: 4.3, h: 3.4, wNarrow: 3.6 },
+        fov: 48,
+        fovNarrow: 62
+      },
+      ceiling: {
+        target: new THREE.Vector3(0.0, 1.95, -0.5),
+        dir: new THREE.Vector3(0.18, -0.12, 1).normalize(),
+        fit: { w: 4.2, h: 3.4, wNarrow: 3.5 },
+        fov: 54,
+        fovNarrow: 68
+      }
+    },
+    az: 0.75,
+    polar: { min: 0.35, max: 2.0 },
+    dist: { min: 1.6, max: 4.6, maxNarrow: 5 },
+    background: "#161615",
+    exposure: 1.0,
+    env: 0.3,
+    surfaces,
+    xrayTargets: [drywall, film, art, frame],
+    xray: {
+      set(v) {
+        const e = v * v * (3 - 2 * v);
+        fades.forEach(([m, base, min]) => {
+          m.opacity = base * (1 - e * (1 - min));
+          m.depthWrite = e < 0.02 && m.blending !== THREE.AdditiveBlending;
+        });
+        spots.visible = art.visible = frame.visible = e < 0.99;
+        meshes.metal.visible = e > 0.002;
+      }
+    },
+    lights: {
+      mix(v) {
+        graze.intensity = 2.6 * v;
+        day.intensity = 1.7 - 0.4 * v;
+      }
+    }
+  };
+}
+
+/* Мягкий брусок: скруглённые углы и фаски, габарит ровно w × h × d. */
+function softBox(w, h, d, r) {
+  const rr = Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001);
+  const shape = roundedRect(w - 2 * rr, h - 2 * rr, Math.min(rr, (h - 2 * rr) / 2 - 0.0005, (w - 2 * rr) / 2 - 0.0005));
+  const g = new THREE.ExtrudeGeometry(shape, { depth: Math.max(0.0005, d - 2 * rr), bevelEnabled: true, bevelThickness: rr, bevelSize: rr, bevelSegments: 3, curveSegments: 5 });
+  g.translate(0, 0, -(d - 2 * rr) / 2);
+  return g;
+}
+
+/* Ткань, наброшенная на матрас: П-образное сечение поперёк кровати, вытянутое вдоль неё. Верх внутренней стороны на y = −t. */
+function drapeGeo(w, len, drop, t, r) {
+  const a = w / 2;
+  const s = new THREE.Shape();
+  s.moveTo(-a, -drop);
+  s.lineTo(-a, -r);
+  s.quadraticCurveTo(-a, 0, -a + r, 0);
+  s.lineTo(a - r, 0);
+  s.quadraticCurveTo(a, 0, a, -r);
+  s.lineTo(a, -drop);
+  s.lineTo(a - t, -drop);
+  s.lineTo(a - t, -r);
+  s.quadraticCurveTo(a - t, -t, a - r, -t);
+  s.lineTo(-a + r, -t);
+  s.quadraticCurveTo(-a + t, -t, -a + t, -r);
+  s.lineTo(-a + t, -drop);
+  s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: len, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.006, bevelSegments: 2, curveSegments: 8 });
+  g.translate(0, 0, -len / 2);
+  return g;
+}
+
+/* ---------------- Текстуры на canvas ---------------- */
+
+function mk(w, h = w) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  return [c, c.getContext("2d")];
+}
+function canvasTex(c, repeat = true) {
+  const t = new THREE.CanvasTexture(c);
+  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+/* Дубовая доска: 6 рядов на 1,08 м, длина плитки 1,2 м, стыки вразбежку. plain — без швов (шпон тумбочек). */
+function plankTexture(size, plain = false) {
+  const [c, ctx] = mk(size);
+  const r = rng(plain ? 21 : 7);
+  const rows = plain ? 1 : 6;
+  const ph = size / rows;
+  for (let i = 0; i < rows; i++) {
+    const cut = size * (0.3 + r() * 0.4);
+    const parts = plain ? [[0, size]] : [[0, cut], [cut, size]];
+    parts.forEach(([x0, x1]) => {
+      const t = 0.9 + r() * 0.16;
+      ctx.fillStyle = `rgb(${(196 * t) | 0},${(166 * t) | 0},${(128 * t) | 0})`;
+      ctx.fillRect(x0, i * ph, x1 - x0, ph);
+      for (let k = 0; k < (plain ? 140 : 26); k++) {
+        const y = i * ph + r() * ph;
+        ctx.strokeStyle = r() > 0.4 ? `rgba(95,70,45,${0.05 + r() * 0.1})` : `rgba(255,240,215,${0.05 + r() * 0.08})`;
+        ctx.lineWidth = 0.6 + r() * 1.6;
+        ctx.beginPath();
+        const amp = 0.5 + r() * 2.5;
+        const ph0 = r() * 6.28;
+        for (let x = x0; x <= x1; x += 8) ctx.lineTo(x, y + Math.sin(x * 0.012 + ph0) * amp);
+        ctx.stroke();
+      }
+      if (!plain) {
+        ctx.fillStyle = "rgba(60,42,28,0.55)";
+        ctx.fillRect(x0, i * ph, 1.5, ph);
+      }
+    });
+    if (!plain) {
+      ctx.fillStyle = "rgba(60,42,28,0.5)";
+      ctx.fillRect(0, i * ph, size, 1.5);
+    }
+  }
+  return canvasTex(c);
+}
+
+function fabricTexture(size, seed) {
+  const [c, ctx] = mk(size);
+  const img = ctx.createImageData(size, size);
+  const r = rng(seed);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const weave = ((x + y) % 2) * 6 + (y % 3 === 0 ? -5 : 0);
+      const v = 228 + weave + (r() - 0.5) * 22;
+      const i = (y * size + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvasTex(c);
+}
+
+function rugTexture(size) {
+  const [c, ctx] = mk(size);
+  ctx.fillStyle = "#d5cdbf";
+  ctx.fillRect(0, 0, size, size);
+  const r = rng(13);
+  for (let i = 0; i < size * 6; i++) {
+    ctx.fillStyle = r() > 0.5 ? "rgba(255,250,240,0.18)" : "rgba(120,105,85,0.12)";
+    ctx.fillRect(r() * size, r() * size, 1 + r() * 2, 1 + r() * 2);
+  }
+  ctx.strokeStyle = "rgba(110,96,78,0.45)";
+  ctx.lineWidth = size * 0.012;
+  const m = size * 0.07;
+  ctx.strokeRect(m, m, size - 2 * m, size - 2 * m);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  /* softBox даёт UV в метрах: 2,7 × 2,1 м → одна копия на весь ковёр. */
+  t.repeat.set(1 / 2.7, 1 / 2.1);
+  t.offset.set(0.5, 0.5);
+  return t;
+}
+
+function skyTexture() {
+  const [c, ctx] = mk(64, 256);
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, "#cfdde8");
+  g.addColorStop(0.6, "#e9eef0");
+  g.addColorStop(1, "#f4efe6");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 256);
+  return canvasTex(c, false);
+}
+
+function glowTexture(rgb) {
+  const [c, ctx] = mk(128);
+  const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 64);
+  g.addColorStop(0, `rgba(${rgb},0.9)`);
+  g.addColorStop(0.35, `rgba(${rgb},0.35)`);
+  g.addColorStop(1, `rgba(${rgb},0)`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  return canvasTex(c, false);
+}
+
+/* Спокойная абстракция для картины: песочный фон, мягкие формы. */
+function artTexture() {
+  const [c, ctx] = mk(512, 292);
+  ctx.fillStyle = "#ebe4d7";
+  ctx.fillRect(0, 0, 512, 292);
+  ctx.fillStyle = "#c98f6b";
+  ctx.beginPath();
+  ctx.arc(190, 170, 78, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#6f8576";
+  ctx.beginPath();
+  ctx.moveTo(250, 292);
+  ctx.quadraticCurveTo(330, 90, 430, 292);
+  ctx.fill();
+  ctx.strokeStyle = "#2c2b29";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(60, 230);
+  ctx.bezierCurveTo(160, 120, 300, 260, 460, 110);
+  ctx.stroke();
+  return canvasTex(c, false);
+}
