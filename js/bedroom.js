@@ -674,8 +674,14 @@ function buildInstall(kit, parent) {
     dummy.updateMatrix();
     mesh.setMatrixAt(i, dummy.matrix);
   };
-  wallSlots.forEach((sl, k) => set(wallPanels, k, sl, qWall, gs));
-  ceilSlots.forEach((sl, k) => set(ceilPanels, k, sl, qCeil, gsC));
+  /* Стык вплотную: у модели по краям фаски, поэтому панели чуть крупнее шага и заходят друг на друга,
+     соседние сдвинуты на 0,6 мм по глубине, чтобы не мерцали. */
+  const OV = 1.06;
+  const gsW = new THREE.Vector3(gs.x * OV, gs.y * OV, gs.z);
+  const gsCo = mobile ? gsC : new THREE.Vector3(gsC.x * OV, gsC.y * OV, gsC.z);
+  const nW = Math.ceil((R.x1 - R.x0) / PW - 0.001);
+  wallSlots.forEach((sl, k) => set(wallPanels, k, new THREE.Vector3(sl.x, sl.y, sl.z + (((k % nW) + Math.floor(k / nW)) % 2) * 0.0006), qWall, gsW));
+  ceilSlots.forEach((sl, k) => set(ceilPanels, k, new THREE.Vector3(sl.x, sl.y - (((k % nW) + Math.floor(k / nW)) % 2) * 0.0006, sl.z), qCeil, gsCo));
   hangers.forEach((h, i) => set(hangerMesh, i, new THREE.Vector3(h.x, h.y, front + 0.0005), qId, new THREE.Vector3(1, 1, 1)));
 
   return {
