@@ -37,23 +37,38 @@ var DOCS = {
 
 /* Единая точка подключения обработчика заявок.
    Замените тело функции, когда появится бэкенд. Контракт аргумента не менять. */
+/* Заявки уходят в готовый обработчик основного сайта f.php (PHPMailer, письмо на n_mantrova@stplus.ru и stp-russia@stplus.ru).
+   Адрес берётся из data-endpoint на форме; если пусто — на боевом домене это /f.php, на стенде GitHub Pages заявка только в консоли. */
+var LEAD_TOPICS = { cooperation: "Обсудить сотрудничество", reward: "Получить вознаграждение", materials: "Получить материалы" };
+var LEAD_ROLES = { designer: "дизайнер", crew: "строительная или отделочная бригада", ceilings: "монтаж потолков" };
 function submitLead(payload) {
-  /* Адрес обработчика задаётся на форме: <form data-endpoint="...">.
-     Пусто — как сейчас на стенде: заявка только в консоли, письмо никуда не уходит.
-     Когда агентство подключит свой обработчик, укажите его URL в data-endpoint. */
   var form = document.getElementById("lead-form");
   var endpoint = form && (form.getAttribute("data-endpoint") || "").trim();
+  if (!endpoint && !/github\.io$|^localhost$|^127\./.test(location.hostname)) endpoint = "/f.php";
   if (!endpoint) {
     console.log("submitLead", payload);
     return Promise.resolve({ ok: true });
   }
+  var forma = "Лендинг партнёров: " + (LEAD_TOPICS[payload.topic] || payload.topic);
+  if (payload.role) forma += "; кто: " + (LEAD_ROLES[payload.role] || payload.role);
+  if (payload.comment) forma += "; комментарий: " + payload.comment;
+  var body = new URLSearchParams({
+    name: payload.name || "",
+    phone: payload.phone || (payload.email ? "нет, пишите на почту" : ""),
+    e_mail: payload.email || "",
+    city: "",
+    company: "",
+    forma: forma
+  });
   return fetch(endpoint, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify(payload)
+    headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+    body: body.toString()
   }).then(function (res) {
-    if (!res.ok) throw new Error("lead " + res.status);
-    return res.json().catch(function () { return { ok: true }; });
+    return res.text().then(function (text) {
+      if (!res.ok || text.indexOf("Спасибо") === -1) throw new Error("lead " + res.status + " " + text.slice(0, 120));
+      return { ok: true };
+    });
   });
 }
 
