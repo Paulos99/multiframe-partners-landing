@@ -549,8 +549,9 @@ export function mountViewer(host) {
     inOver = false;
     baseR = 0;
     userActive = false;
-    xray.value = xray.target = 0;
-    host.dataset.sceneXray = "0";
+    /* В спальне по умолчанию отделка снята: сразу видны панели и профили. */
+    xray.value = xray.target = space && space.xray && space.install ? 1 : 0;
+    host.dataset.sceneXray = xray.target ? "1" : "0";
     applyXray();
     syncXrayUi();
     computeView(mode, 0);
@@ -630,7 +631,7 @@ export function mountViewer(host) {
     if (spaces[id]) return Promise.resolve(spaces[id]);
     const builders = {
       lobby: () => import("./lobby.js").then((mod) => mod.buildLobby(kit)),
-      bedroom: () => import("./bedroom.js?v=simple1208").then((mod) => mod.buildBedroom(kit))
+      bedroom: () => import("./bedroom.js?v=open1209").then((mod) => mod.buildBedroom(kit))
     };
     if (!builders[id]) return Promise.reject(new Error("unknown space " + id));
     return builders[id]().then((sp) => {

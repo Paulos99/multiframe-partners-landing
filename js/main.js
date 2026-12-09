@@ -860,7 +860,7 @@ function submitLead(payload) {
   var sceneHost = document.querySelector("[data-viewer]");
   if (sceneHost) {
     var startViewer = function () {
-      import("./viewer.js?v=simple1208").then(function (mod) {
+      import("./viewer.js?v=open1209").then(function (mod) {
         return mod.mountViewer(sceneHost);
       }).catch(function (error) {
         console.log("viewer", error);
